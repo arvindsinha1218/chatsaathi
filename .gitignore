@@ -1,0 +1,20 @@
+# secrets
+.env
+.dev-login.txt
+*.env.local
+
+# backend
+backend/target/
+backend/data/
+*.log
+
+# frontend
+frontend/node_modules/
+frontend/dist/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

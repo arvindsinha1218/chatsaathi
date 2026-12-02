@@ -1,0 +1,164 @@
+# ChatSaathi — AI WhatsApp Business Assistant
+
+A multi-tenant SaaS that lets Indian SMEs connect their WhatsApp Business number, upload their business information, and have an AI assistant answer routine enquiries, capture leads and hand difficult conversations to a human.
+
+> "ChatSaathi" is a working name. Check trademark, MCA name and domain availability before using it publicly.
+
+## What is in this MVP (Release 1)
+
+| Feature | Where |
+|---|---|
+| Business registration and login (JWT access token plus rotating HttpOnly refresh cookie) | `auth/`, `pages/Login`, `pages/Register` |
+| Business onboarding: profile, hours, address, AI settings | `tenant/BusinessController`, `pages/Settings` |
+| WhatsApp connection (pilot / manual onboarding, Option A) with encrypted token storage | `whatsapp/WhatsAppController`, `pages/WhatsApp` |
+| Webhook receiver: signature check, idempotent storage, async processing, retries, dead-lettering | `whatsapp/webhook/*` |
+| AI auto-reply grounded in the business's own knowledge (RAG on pgvector) | `ai/*`, `knowledge/*` |
+| Knowledge base: FAQs, pasted text, PDF/TXT/MD/CSV upload, preview, reindex | `knowledge/*`, `pages/Knowledge` |
+| Test console to try the assistant before going live | `POST /ai/test`, `pages/Knowledge` |
+| Conversation inbox with history, delivery status, take over, hand back to AI, close | `conversation/*`, `pages/Inbox` |
+| Human handover on low confidence, a request for a human, complaints, AI errors or used-up allowance | `conversation/InboundMessageService`, `ai/AiResult` |
+| Lead capture (AI-extracted plus manual), status pipeline, CSV export | `leads/*`, `pages/Leads` |
+| Dashboard: today's messages, new leads, % handled by AI, pending human replies, usage | `analytics/*`, `pages/Dashboard` |
+| Plans (Starter / Growth / Business Pro), 14-day trial, monthly AI-reply limits, number limits | `billing/*`, `pages/Billing` |
+| STOP / START opt-out handling, 24-hour service window enforcement | `InboundMessageService`, `ConversationController` |
+| DPDP basics: per-contact export and erasure, message retention job, audit log | `ContactController`, `RetentionJob`, `AuditService` |
+
+**Intentionally not built yet:** online payments (checkout returns 501; upgrade pilots by hand), Meta Embedded Signup (Option B), team member invitations, template sending, S3 storage (local volume for now), Hindi-specific tuning (the model already replies in the customer's language). These are Release 2 items.
+
+## Architecture
+
+A modular monolith: one Spring Boot app, one Postgres database, one React SPA.
+
+```
+Customer WhatsApp → Meta Cloud API → https://api.<domain>/api/v1/webhooks/whatsapp
+   → host Nginx (TLS) → Spring Boot
+        1. verify X-Hub-Signature-256 (HMAC with the app secret)
+        2. store raw event once (SHA-256 of body = idempotency key), reply 200 immediately
+        3. @Async: resolve tenant from phone_number_id → TenantContext
+        4. upsert contact / conversation, store message (unique per wamid)
+        5. skip AI if a human owns the conversation, the contact opted out, or the plan has no allowance left
+        6. embed question → top-k chunks from pgvector (tenant-filtered) → OpenAI JSON reply
+        7. rules: low confidence / handover / complaint → handover message, else send reply
+        8. record usage, capture lead, track delivery status from status webhooks
+```
+
+### Tenant isolation (two layers)
+1. **Application:** every query is scoped by `tenant_id` taken from the JWT (never from the request body).
+2. **Database:** Postgres row-level security (`V2__row_level_security.sql`). `TenantAwareDataSource` sets `app.tenant_id` on every pooled connection. An empty value is "system context", used only for login, webhook routing and scheduled jobs. The app connects as a **non-superuser** role (`deploy/postgres/init-app-role.sh`) because superusers bypass RLS.
+
+### Reliability
+- Webhook events: `RECEIVED → PROCESSED`, or `FAILED` with exponential backoff (2, 4, 8, 16 minutes), then `DEAD` after 5 attempts. Events stuck in `RECEIVED` (for example after a crash) are picked up after 5 minutes.
+- Outbound messages: transient Cloud API errors (network, 429, 5xx) go to `RETRY_PENDING` with backoff, up to 5 attempts and only while the 24-hour window is open. Permanent errors become `FAILED`, and the error is shown in the inbox.
+
+## Local development
+
+Prerequisites: Java 17+, Maven (or run it in Docker, see below), Node 20+, Docker.
+
+```powershell
+docker compose -f docker-compose.dev.yml up -d
+```
+
+```powershell
+cd backend; mvn spring-boot:run
+```
+
+```powershell
+cd frontend; npm install; npm run dev
+```
+
+If port 5432 is already taken, start Postgres with `$env:DEV_DB_PORT=15432` and run the backend with `$env:DB_PORT=15432`.
+
+Open http://localhost:5173 and register a business. The dev defaults in `application.yml` work without any secrets. Set `OPENAI_API_KEY` to try the AI, and `WHATSAPP_APP_SECRET` / `WHATSAPP_VERIFY_TOKEN` to receive webhooks.
+
+To fill a local business with example conversations, leads and knowledge entries (dev only, safe to re-run):
+
+```powershell
+Get-Content scripts/sample-data.sql | docker compose -f docker-compose.dev.yml -p chatsaathi-dev exec -T postgres psql -U postgres -d assistantdb -v email=you@example.com
+```
+
+No local Maven? Build and test in Docker:
+
+```powershell
+docker run --rm -v "${PWD}/backend:/src" -v chatsaathi-m2:/root/.m2 -w /src maven:3.9-eclipse-temurin-17 mvn -B verify
+```
+
+To receive real webhooks locally, expose port 8080 with a tunnel (for example `cloudflared tunnel --url http://localhost:8080`). Then set `https://<tunnel>/api/v1/webhooks/whatsapp` as the callback URL in your Meta app.
+
+## Pilot WhatsApp onboarding (Option A)
+
+1. In **developers.facebook.com**, create a Business app, add the **WhatsApp** product, and configure the webhook:
+   - Callback URL: `https://api.<domain>/api/v1/webhooks/whatsapp`
+   - Verify token: the value of `WHATSAPP_VERIFY_TOKEN`
+   - Subscribe to the `messages` field.
+2. Copy the app secret into `WHATSAPP_APP_SECRET`.
+3. For each pilot business, in their Meta Business Manager: create a **System User**, assign the WhatsApp account, and generate a permanent token with `whatsapp_business_messaging` and `whatsapp_business_management`.
+4. In ChatSaathi → **WhatsApp**, paste the WABA ID, phone number ID and token. The token is verified against the Graph API, encrypted with AES-256-GCM and never returned to the browser.
+5. Subscribe your app to the business's WABA (`POST /{waba-id}/subscribed_apps` with their token) so their messages reach your webhook.
+
+Self-service onboarding (Embedded Signup, Option B) requires Meta Tech Provider approval, app review and business verification. Do not promise it to customers until that approval is in place.
+
+## Production deployment (single droplet)
+
+```powershell
+cp .env.example .env
+```
+
+On the droplet (Ubuntu): install Docker and Nginx, fill in `.env`, then run:
+
+```
+docker compose up -d --build
+sudo cp deploy/nginx/chatsaathi.conf /etc/nginx/sites-enabled/
+sudo certbot --nginx -d app.yourbrand.in -d api.yourbrand.in
+```
+
+DNS: `A @`, `A app`, `A api` → droplet IP. Firewall: allow only 22, 80 and 443. Use key-only SSH. Postgres has no published port.
+
+**Before taking paying customers:** schedule an encrypted off-site `pg_dump` (and test a restore), add uptime monitoring on `/api/v1/actuator/health`, and set up log rotation. A single droplet is not highly available.
+
+## Configuration
+
+| Variable | Purpose |
+|---|---|
+| `JWT_SECRET` | HMAC key for access tokens (32+ chars) |
+| `APP_ENCRYPTION_KEY` | base64 of 32 random bytes; encrypts WhatsApp tokens |
+| `WHATSAPP_APP_SECRET` | verifies webhook signatures (webhooks are rejected if unset) |
+| `WHATSAPP_VERIFY_TOKEN` | webhook subscription handshake |
+| `OPENAI_API_KEY`, `OPENAI_CHAT_MODEL`, `OPENAI_EMBEDDING_MODEL` | AI provider and models |
+| `EMBEDDING_DIMENSIONS` | must match the embedding model; also sizes the `vector(n)` column at first migration |
+| `PUBLIC_BASE_URL`, `CORS_ALLOWED_ORIGINS`, `COOKIE_SECURE` | public URLs and cookie security |
+
+If you change `OPENAI_CHAT_MODEL` to a reasoning model that rejects `temperature`, remove that parameter in `OpenAiClient.chatJson`.
+
+## API
+
+Base path `/api/v1`. Responses use the shape `{ "success": true, "data": … }` or `{ "success": false, "error": "…" }`.
+
+- **Auth:** `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /users/me`, `GET /users`
+- **Business:** `GET|PUT /business/profile`, `GET|PUT /business/settings`
+- **WhatsApp:** `GET /whatsapp/connect`, `POST /whatsapp/accounts`, `GET /whatsapp/accounts`, `GET /whatsapp/numbers`, `POST /whatsapp/disconnect`, `GET /whatsapp/templates`, `GET|POST /webhooks/whatsapp`
+- **Conversations:** `GET /conversations`, `GET /conversations/{id}`, `GET /conversations/{id}/messages`, `POST /conversations/{id}/reply`, `PUT /conversations/{id}/assign`, `PUT /conversations/{id}/ai`, `PUT /conversations/{id}/status`
+- **Contacts (DPDP):** `GET /contacts/{id}/export`, `DELETE /contacts/{id}`
+- **Knowledge:** `POST /knowledge/documents` (multipart), `POST /knowledge/text`, `POST /knowledge/faq`, `GET /knowledge/documents`, `DELETE /knowledge/documents/{id}`, `POST /knowledge/reindex`, `GET /knowledge/preview?documentId=`
+- **AI:** `POST /ai/test`
+- **Leads:** `GET /leads`, `POST /leads`, `PUT /leads/{id}`, `GET /leads/export`
+- **Billing:** `GET /billing/plans`, `GET /billing/subscription`, `POST /billing/checkout` (501 for now), `POST /billing/webhook` (501 for now), `GET /usage/summary`
+- **Analytics:** `GET /analytics/summary`
+
+## MVP acceptance checklist
+
+- [ ] Two separate businesses can register.
+- [ ] One tenant cannot access another tenant's data (try another tenant's conversation ID: expect 404).
+- [ ] Meta webhook verification succeeds.
+- [ ] A duplicate webhook delivery stores the message only once.
+- [ ] AI answers from the correct business knowledge, and hands over when the information is missing.
+- [ ] A human can take over a conversation, and the AI then stays silent.
+- [ ] Failed deliveries are recorded and transient failures are retried.
+- [ ] Usage is counted per tenant, and AI stops when the plan allowance is used up.
+- [ ] WhatsApp tokens never appear in API responses or logs.
+- [ ] Contact export and erasure work; old messages are purged by the retention job.
+
+## Compliance reminders
+
+- Use only the official WhatsApp Business Platform. Respect opt-outs (STOP is handled automatically), the 24-hour window, and template rules for anything outbound.
+- Tell end customers they are talking to an AI assistant, for example in the business's greeting or profile.
+- Put a privacy policy and a data processing agreement in place with each business customer. The DPDP Act 2023 and DPDP Rules 2025 apply in phases, so check which obligations are in force at launch.

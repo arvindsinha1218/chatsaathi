@@ -1,0 +1,175 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Download, Plus, Search, Sparkles, UserPlus, X } from 'lucide-react';
+import { api, download, timeAgo, type Lead } from '../api';
+import { Avatar, EmptyState, ErrorNote, PageHeader } from '../components/ui';
+
+const STAGES = [
+  { key: 'NEW', label: 'New', bar: 'bg-sky-500' },
+  { key: 'CONTACTED', label: 'Contacted', bar: 'bg-violet-500' },
+  { key: 'QUALIFIED', label: 'Qualified', bar: 'bg-saffron-500' },
+  { key: 'CONVERTED', label: 'Converted', bar: 'bg-brand-500' },
+  { key: 'LOST', label: 'Lost', bar: 'bg-slate-400' },
+];
+
+const SELECT_TONE: Record<string, string> = {
+  NEW: 'bg-sky-50 text-sky-700 border-sky-100',
+  CONTACTED: 'bg-violet-50 text-violet-700 border-violet-100',
+  QUALIFIED: 'bg-saffron-50 text-saffron-600 border-saffron-100',
+  CONVERTED: 'bg-brand-50 text-brand-700 border-brand-100',
+  LOST: 'bg-slate-100 text-slate-600 border-slate-200',
+};
+
+export default function Leads() {
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [stage, setStage] = useState('');
+  const [query, setQuery] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ name: '', phoneNumber: '', enquiry: '', notes: '' });
+
+  const load = useCallback(() => {
+    api<Lead[]>('/leads').then(setLeads).catch((e) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  const counts = useMemo(() => Object.fromEntries(STAGES.map((s) => [s.key, leads.filter((l) => l.status === s.key).length])), [leads]);
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return leads.filter((l) => (!stage || l.status === stage) && (!q || `${l.name ?? ''} ${l.phoneNumber ?? ''} ${l.enquiry ?? ''}`.toLowerCase().includes(q)));
+  }, [leads, stage, query]);
+
+  const update = async (id: string, body: Partial<Lead>) => {
+    try {
+      await api(`/leads/${id}`, { method: 'PUT', body });
+      load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const create = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await api('/leads', { method: 'POST', body: form });
+      setForm({ name: '', phoneNumber: '', enquiry: '', notes: '' });
+      setShowForm(false);
+      load();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title="Leads"
+        subtitle="Captured automatically from WhatsApp, or added by your team."
+        actions={
+          <>
+            <button className="btn-secondary" onClick={() => download('/leads/export', 'leads.csv').catch((e) => setError(e.message))}><Download className="h-4 w-4" /> Export CSV</button>
+            <button className="btn-primary" onClick={() => setShowForm((v) => !v)}>{showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />} {showForm ? 'Cancel' : 'Add lead'}</button>
+          </>
+        }
+      />
+      <ErrorNote message={error} />
+
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {STAGES.map((s) => (
+          <button
+            key={s.key}
+            onClick={() => setStage(stage === s.key ? '' : s.key)}
+            className={`card overflow-hidden p-4 text-left transition hover:shadow-lift ${stage === s.key ? 'ring-2 ring-brand-500' : ''}`}
+          >
+            <div className="text-xs font-semibold uppercase tracking-wide text-ink-500">{s.label}</div>
+            <div className="mt-1 font-display text-2xl font-bold tabular-nums">{counts[s.key] ?? 0}</div>
+            <div className="mt-3 h-1 overflow-hidden rounded-full bg-slate-100">
+              <div className={`h-full rounded-full ${s.bar}`} style={{ width: `${leads.length ? ((counts[s.key] ?? 0) / leads.length) * 100 : 0}%` }} />
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {showForm && (
+        <form onSubmit={create} className="card mb-6 p-6">
+          <h2 className="mb-4 font-semibold">New lead</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div><label className="label" htmlFor="lead-name">Name</label><input id="lead-name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+            <div><label className="label" htmlFor="lead-phone">Phone</label><input id="lead-phone" className="input" placeholder="91 98xxxxxxxx" value={form.phoneNumber} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} /></div>
+            <div className="sm:col-span-2"><label className="label" htmlFor="lead-enquiry">Enquiry</label><input id="lead-enquiry" className="input" value={form.enquiry} onChange={(e) => setForm({ ...form, enquiry: e.target.value })} /></div>
+            <div className="sm:col-span-2"><label className="label" htmlFor="lead-notes">Notes</label><textarea id="lead-notes" className="input" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
+          </div>
+          <button className="btn-primary mt-5"><UserPlus className="h-4 w-4" /> Save lead</button>
+        </form>
+      )}
+
+      <div className="card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+          <div className="relative w-full max-w-xs">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input id="lead-search" className="input py-2 pl-9" placeholder="Search leads" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          <span className="text-sm text-ink-500">{visible.length} lead{visible.length === 1 ? '' : 's'}{stage && ` · ${STAGES.find((s) => s.key === stage)?.label}`}</span>
+        </div>
+        {visible.length === 0 ? (
+          <EmptyState icon={UserPlus} title="No leads here yet" text="The AI saves a lead whenever a customer shows interest in buying, enrolling or booking." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-ink-500">
+                  <th className="px-5 py-3">Lead</th>
+                  <th className="px-5 py-3">Enquiry</th>
+                  <th className="px-5 py-3">Source</th>
+                  <th className="px-5 py-3">Stage</th>
+                  <th className="px-5 py-3">Notes</th>
+                  <th className="px-5 py-3 text-right">Added</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visible.map((l) => (
+                  <tr key={l.id} className="align-middle hover:bg-slate-50/60">
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <Avatar name={l.name || l.phoneNumber} size="sm" />
+                        <div>
+                          <div className="font-semibold">{l.name || 'Unknown'}</div>
+                          <div className="text-xs tabular-nums text-ink-500">{l.phoneNumber ? `+${l.phoneNumber.replace(/^\+/, '')}` : '—'}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="max-w-xs px-5 py-3.5 text-ink-600"><div className="line-clamp-2">{l.enquiry || '—'}</div></td>
+                    <td className="px-5 py-3.5">
+                      {l.source === 'WHATSAPP_AI'
+                        ? <span className="chip bg-brand-50 text-brand-700"><Sparkles className="h-3 w-3" /> AI</span>
+                        : <span className="chip bg-slate-100 text-slate-600">Manual</span>}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <select
+                        aria-label="Stage"
+                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold outline-none ${SELECT_TONE[l.status] ?? ''}`}
+                        value={l.status}
+                        onChange={(e) => update(l.id, { status: e.target.value })}
+                      >
+                        {STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                      </select>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <input
+                        aria-label="Notes"
+                        className="w-44 rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-xs hover:border-slate-200 focus:border-brand-400 focus:bg-white focus:outline-none"
+                        defaultValue={l.notes ?? ''}
+                        placeholder="Add a note"
+                        onBlur={(e) => e.target.value !== (l.notes ?? '') && update(l.id, { notes: e.target.value })}
+                      />
+                    </td>
+                    <td className="px-5 py-3.5 text-right text-xs text-ink-500">{timeAgo(l.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

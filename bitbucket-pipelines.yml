@@ -1,0 +1,34 @@
+image: maven:3.9-eclipse-temurin-17
+
+pipelines:
+  default:
+    - parallel:
+        - step:
+            name: Backend tests
+            caches: [maven]
+            script:
+              - cd backend
+              - mvn -B verify
+        - step:
+            name: Frontend build
+            image: node:20
+            caches: [node]
+            script:
+              - cd frontend
+              - npm ci --no-audit --no-fund
+              - npm run build
+  branches:
+    main:
+      - step:
+          name: Backend tests
+          caches: [maven]
+          script:
+            - cd backend
+            - mvn -B verify
+      - step:
+          name: Deploy to droplet
+          deployment: production
+          trigger: manual
+          script:
+            # Requires DEPLOY_HOST / DEPLOY_USER repository variables and an SSH key in Pipelines settings.
+            - ssh $DEPLOY_USER@$DEPLOY_HOST "cd /opt/chatsaathi && git pull --ff-only && docker compose up -d --build"
