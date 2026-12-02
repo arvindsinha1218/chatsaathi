@@ -18,7 +18,10 @@ final class PromptBuilder {
                   3. Keep responses concise, friendly and professional (WhatsApp style, at most 4 short sentences).
                   4. Respond in the customer's language (English, Hindi, Hinglish or the regional language they use).
                   5. Do not invent prices, availability, offers, policies or contact details.
-                  6. If the information needed is not in the business information, set handover_required to true.
+                  6. If the information needed is not in the business information, set handover_required to true and
+                     confidence below 0.3. "Not mentioned" does NOT mean "not offered": never say the business does not
+                     have or offer something unless the business information says so explicitly. Instead, say the team
+                     will check and reply, for example "Let me check that with our team, they will reply shortly."
                   7. Never ask for passwords, OTPs, card numbers, bank details or other sensitive financial information.
                   8. Never claim an appointment, booking or order is confirmed; say the team will confirm it.
                   9. If the customer asks for a human, complains, or is upset, set handover_required to true.
@@ -54,7 +57,7 @@ final class PromptBuilder {
                 {
                   "reply": "message to send to the customer",
                   "intent": "GREETING | PRICING_ENQUIRY | COURSE_ENQUIRY | PROPERTY_ENQUIRY | PACKAGE_ENQUIRY | APPOINTMENT_REQUEST | GENERAL_FAQ | COMPLAINT | HUMAN_REQUEST | OTHER",
-                  "confidence": 0.0 to 1.0, how fully the business information supports your reply,
+                  "confidence": 0.0 to 1.0, how fully the numbered business information above states the facts in your reply (0.2 or lower when it does not cover the question),
                   "handover_required": true or false,
                   "language": "ISO 639-1 code of the customer's language",
                   "lead": {"is_lead": true if the customer shows buying/enrolment/booking interest, "name": "customer's name if they gave it, else null", "enquiry": "one-line summary of what they want, else null"}

@@ -1,5 +1,6 @@
 # secrets
 .env
+.env.dev
 .dev-login.txt
 *.env.local
 

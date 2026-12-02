@@ -15,6 +15,9 @@ type TestResult = {
 
 const TYPE_ICON: Record<string, typeof FileText> = { PDF: FileText, FAQ: HelpCircle, TEXT: BookOpen };
 
+type AiStatus = { provider: string; model: string; configured: boolean };
+const PROVIDER_NAME: Record<string, string> = { gemini: 'Google Gemini', openai: 'OpenAI' };
+
 export default function Knowledge() {
   const [docs, setDocs] = useState<KnowledgeDoc[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -30,10 +33,15 @@ export default function Knowledge() {
   const [testResult, setTestResult] = useState<TestResult | null>(null);
   const [testing, setTesting] = useState(false);
 
+  const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
+
   const load = useCallback(() => {
     api<KnowledgeDoc[]>('/knowledge/documents').then(setDocs).catch((e) => setError(e.message));
   }, []);
   useEffect(load, [load]);
+  useEffect(() => {
+    api<AiStatus>('/ai/status').then(setAiStatus).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (!docs.some((d) => d.processingStatus === 'PROCESSING')) return;
@@ -214,10 +222,19 @@ export default function Knowledge() {
         <form onSubmit={test} className="card flex flex-col overflow-hidden xl:sticky xl:top-9 xl:max-h-[calc(100vh-4.5rem)]">
           <div className="flex items-center gap-3 bg-brand-700 px-5 py-4 text-white">
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/15"><Bot className="h-5 w-5" /></span>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="font-semibold">Test your assistant</div>
-              <div className="text-xs text-brand-100">Ask what a customer would ask</div>
+              <div className="truncate text-xs text-brand-100">
+                {aiStatus
+                  ? aiStatus.configured
+                    ? `Powered by ${PROVIDER_NAME[aiStatus.provider] ?? aiStatus.provider} · ${aiStatus.model}`
+                    : `${PROVIDER_NAME[aiStatus.provider] ?? aiStatus.provider} key not set`
+                  : 'Ask what a customer would ask'}
+              </div>
             </div>
+            {aiStatus && (
+              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${aiStatus.configured ? 'bg-brand-300' : 'bg-saffron-400'}`} title={aiStatus.configured ? 'AI connected' : 'AI not configured'} />
+            )}
           </div>
           <div className="chat-wallpaper min-h-[300px] flex-1 space-y-2 overflow-y-auto p-4">
             {!asked && <div className="mx-auto mt-16 max-w-[240px] rounded-xl bg-white/90 p-4 text-center text-xs text-ink-500 shadow-sm">Try “What courses do you offer?” or “Are you open on Sunday?”. Each test counts as one AI reply.</div>}

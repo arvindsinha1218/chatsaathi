@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -16,12 +17,8 @@ import java.util.Map;
 
 /** Minimal OpenAI REST client: chat completions (JSON mode) and embeddings. */
 @Component
-public class OpenAiClient {
+public class OpenAiClient implements AiProvider {
     private static final int EMBEDDING_BATCH = 64;
-
-    public record ChatResult(String content, int totalTokens) {}
-
-    public record EmbeddingResult(List<float[]> vectors, int totalTokens) {}
 
     private final AppProperties.OpenAi cfg;
     private final RestClient rest;
@@ -34,18 +31,26 @@ public class OpenAiClient {
         this.rest = RestClient.builder()
                 .baseUrl(cfg.baseUrl())
                 .requestFactory(factory)
-                .defaultHeader("Authorization", "Bearer " + (cfg.apiKey() == null ? "" : cfg.apiKey()))
+                .defaultHeader("Authorization", "Bearer " + (cfg.apiKey() == null ? "" : cfg.apiKey().strip()))
                 .build();
     }
 
+    @Override
+    public String name() {
+        return "openai";
+    }
+
+    @Override
+    public String chatModel() {
+        return cfg.chatModel();
+    }
+
+    @Override
     public boolean isConfigured() {
         return cfg.apiKey() != null && !cfg.apiKey().isBlank();
     }
 
-    public int embeddingDimensions() {
-        return cfg.embeddingDimensions();
-    }
-
+    @Override
     public ChatResult chatJson(List<Map<String, String>> messages) {
         ensureConfigured();
         Map<String, Object> body = new LinkedHashMap<>();
@@ -54,47 +59,49 @@ public class OpenAiClient {
         body.put("temperature", 0.2);
         body.put("response_format", Map.of("type", "json_object"));
         body.put("max_completion_tokens", cfg.maxOutputTokens());
-        JsonNode resp = rest.post().uri("/chat/completions")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .body(JsonNode.class);
-        if (resp == null) throw new IllegalStateException("Empty response from OpenAI");
+        JsonNode resp = post("/chat/completions", body);
         return new ChatResult(resp.path("choices").path(0).path("message").path("content").asText(""),
                 resp.path("usage").path("total_tokens").asInt(0));
     }
 
-    public EmbeddingResult embed(List<String> inputs) {
+    @Override
+    public EmbeddingResult embedDocuments(List<String> texts) {
+        return embed(texts);
+    }
+
+    @Override
+    public EmbeddingResult embedQuery(String text) {
+        return embed(List.of(text));
+    }
+
+    private EmbeddingResult embed(List<String> inputs) {
         ensureConfigured();
         List<float[]> out = new ArrayList<>(inputs.size());
         int tokens = 0;
         for (int start = 0; start < inputs.size(); start += EMBEDDING_BATCH) {
             List<String> batch = inputs.subList(start, Math.min(inputs.size(), start + EMBEDDING_BATCH));
-            Map<String, Object> body = Map.of(
+            JsonNode resp = post("/embeddings", Map.of(
                     "model", cfg.embeddingModel(),
                     "input", batch,
-                    "dimensions", cfg.embeddingDimensions());
-            JsonNode resp = rest.post().uri("/embeddings")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(JsonNode.class);
-            if (resp == null) throw new IllegalStateException("Empty response from OpenAI");
+                    "dimensions", cfg.embeddingDimensions()));
             float[][] ordered = new float[batch.size()][];
             for (JsonNode item : resp.path("data")) {
-                JsonNode emb = item.path("embedding");
-                float[] v = new float[emb.size()];
-                for (int i = 0; i < v.length; i++) v[i] = (float) emb.get(i).asDouble();
-                if (v.length != cfg.embeddingDimensions()) {
-                    throw new IllegalStateException("Embedding has " + v.length + " dimensions, expected "
-                            + cfg.embeddingDimensions() + ". Check EMBEDDING_DIMENSIONS.");
-                }
-                ordered[item.path("index").asInt()] = v;
+                ordered[item.path("index").asInt()] = EmbeddingUtil.toVector(item.path("embedding"), cfg.embeddingDimensions());
             }
             for (float[] v : ordered) out.add(v);
             tokens += resp.path("usage").path("total_tokens").asInt(0);
         }
         return new EmbeddingResult(out, tokens);
+    }
+
+    private JsonNode post(String path, Object body) {
+        try {
+            JsonNode resp = rest.post().uri(path).contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(JsonNode.class);
+            if (resp == null) throw new IllegalStateException("Empty response from OpenAI");
+            return resp;
+        } catch (RestClientResponseException e) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "OpenAI error " + e.getStatusCode().value() + ": " + EmbeddingUtil.errorMessage(e));
+        }
     }
 
     private void ensureConfigured() {

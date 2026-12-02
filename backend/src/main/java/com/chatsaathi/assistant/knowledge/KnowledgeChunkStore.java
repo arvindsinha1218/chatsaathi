@@ -32,6 +32,18 @@ public class KnowledgeChunkStore {
                 String.class, tenantId, toLiteral(query), limit);
     }
 
+    public record StoredChunk(UUID id, String content) {}
+
+    public List<StoredChunk> listByDocument(UUID tenantId, UUID documentId) {
+        return jdbc.query("SELECT id, content FROM knowledge_chunks WHERE tenant_id = ? AND document_id = ? ORDER BY created_at, id",
+                (rs, i) -> new StoredChunk(rs.getObject("id", UUID.class), rs.getString("content")), tenantId, documentId);
+    }
+
+    public void updateEmbedding(UUID tenantId, UUID chunkId, float[] embedding) {
+        jdbc.update("UPDATE knowledge_chunks SET embedding = CAST(? AS vector) WHERE tenant_id = ? AND id = ?",
+                toLiteral(embedding), tenantId, chunkId);
+    }
+
     public List<String> preview(UUID tenantId, UUID documentId, int limit) {
         return jdbc.queryForList("SELECT content FROM knowledge_chunks WHERE tenant_id = ? AND document_id = ? ORDER BY created_at LIMIT ?",
                 String.class, tenantId, documentId, limit);

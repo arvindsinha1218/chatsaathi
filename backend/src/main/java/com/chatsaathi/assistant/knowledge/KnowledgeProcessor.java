@@ -1,6 +1,7 @@
 package com.chatsaathi.assistant.knowledge;
 
-import com.chatsaathi.assistant.ai.OpenAiClient;
+import com.chatsaathi.assistant.ai.AiGateway;
+import com.chatsaathi.assistant.ai.AiProvider;
 import com.chatsaathi.assistant.billing.UsageRecord;
 import com.chatsaathi.assistant.billing.UsageService;
 import com.chatsaathi.assistant.common.TenantContext;
@@ -27,15 +28,15 @@ public class KnowledgeProcessor {
     private final KnowledgeDocumentRepository documents;
     private final KnowledgeChunkStore chunks;
     private final FileStorage storage;
-    private final OpenAiClient openAi;
+    private final AiGateway ai;
     private final UsageService usage;
 
     public KnowledgeProcessor(KnowledgeDocumentRepository documents, KnowledgeChunkStore chunks, FileStorage storage,
-                              OpenAiClient openAi, UsageService usage) {
+                              AiGateway ai, UsageService usage) {
         this.documents = documents;
         this.chunks = chunks;
         this.storage = storage;
-        this.openAi = openAi;
+        this.ai = ai;
         this.usage = usage;
     }
 
@@ -44,13 +45,41 @@ public class KnowledgeProcessor {
         TenantContext.runAs(tenantId, () -> process(tenantId, documentId));
     }
 
+    /**
+     * Rebuilds embeddings for every document, e.g. after switching AI provider or embedding model.
+     * Uses the sections already extracted; only documents with no sections are re-read from their file.
+     */
     @Async
     public void reindexAsync(UUID tenantId) {
         TenantContext.runAs(tenantId, () -> {
             for (KnowledgeDocument d : documents.findByTenantIdOrderByCreatedAtDesc(tenantId)) {
-                process(tenantId, d.id);
+                if (chunks.listByDocument(tenantId, d.id).isEmpty()) process(tenantId, d.id);
+                else reembed(tenantId, d.id);
             }
         });
+    }
+
+    void reembed(UUID tenantId, UUID documentId) {
+        KnowledgeDocument doc = documents.findByIdAndTenantId(documentId, tenantId).orElse(null);
+        if (doc == null) return;
+        doc.processingStatus = KnowledgeDocument.PROCESSING;
+        doc.errorMessage = null;
+        documents.save(doc);
+        try {
+            List<KnowledgeChunkStore.StoredChunk> stored = chunks.listByDocument(tenantId, documentId);
+            AiProvider.EmbeddingResult emb = ai.embedDocuments(stored.stream().map(KnowledgeChunkStore.StoredChunk::content).toList());
+            usage.record(tenantId, UsageRecord.EMBEDDING_TOKENS, emb.totalTokens());
+            for (int i = 0; i < stored.size(); i++) {
+                chunks.updateEmbedding(tenantId, stored.get(i).id(), emb.vectors().get(i));
+            }
+            doc.chunkCount = stored.size();
+            doc.processingStatus = KnowledgeDocument.READY;
+        } catch (Exception e) {
+            log.warn("Reindex of knowledge document {} failed: {}", documentId, e.getMessage());
+            doc.processingStatus = KnowledgeDocument.FAILED;
+            doc.errorMessage = e.getMessage();
+        }
+        documents.save(doc);
     }
 
     void process(UUID tenantId, UUID documentId) {
@@ -69,7 +98,7 @@ public class KnowledgeProcessor {
             if (parts.size() > MAX_CHUNKS_PER_DOCUMENT) {
                 throw new IllegalStateException("Document is too large (" + parts.size() + " chunks). Split it into smaller files.");
             }
-            OpenAiClient.EmbeddingResult emb = openAi.embed(parts);
+            AiProvider.EmbeddingResult emb = ai.embedDocuments(parts);
             usage.record(tenantId, UsageRecord.EMBEDDING_TOKENS, emb.totalTokens());
             chunks.deleteByDocument(tenantId, documentId);
             for (int i = 0; i < parts.size(); i++) {

@@ -52,7 +52,15 @@ Customer WhatsApp → Meta Cloud API → https://api.<domain>/api/v1/webhooks/wh
 
 ## Local development
 
-Prerequisites: Java 17+, Maven (or run it in Docker, see below), Node 20+, Docker.
+**Quickest way (Windows, needs only Docker Desktop):** runs Postgres, the backend and the dashboard in Docker and opens http://localhost:18081.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\dev-up.ps1
+```
+
+Add `-Rebuild` after code changes. Stop everything with `scripts\dev-down.ps1` (add `-DeleteData` to wipe the local database). AI keys are read from `.env.dev`.
+
+**Manual setup.** Prerequisites: Java 17+, Maven (or run it in Docker, see below), Node 20+, Docker.
 
 ```powershell
 docker compose -f docker-compose.dev.yml up -d
@@ -123,9 +131,14 @@ DNS: `A @`, `A app`, `A api` → droplet IP. Firewall: allow only 22, 80 and 443
 | `APP_ENCRYPTION_KEY` | base64 of 32 random bytes; encrypts WhatsApp tokens |
 | `WHATSAPP_APP_SECRET` | verifies webhook signatures (webhooks are rejected if unset) |
 | `WHATSAPP_VERIFY_TOKEN` | webhook subscription handshake |
-| `OPENAI_API_KEY`, `OPENAI_CHAT_MODEL`, `OPENAI_EMBEDDING_MODEL` | AI provider and models |
+| `AI_PROVIDER` | `gemini`, `openai` or `auto` (default: Gemini when only a Gemini key is set, otherwise OpenAI) |
+| `GEMINI_API_KEY`, `GEMINI_CHAT_MODEL`, `GEMINI_EMBEDDING_MODEL` | Google Gemini key and models (defaults `gemini-3.5-flash-lite`, `gemini-embedding-001`) |
+| `GEMINI_THINKING_BUDGET` | Gemini 2.x models only: `0` (default) turns off thinking on 2.5 Flash. Ignored for Gemini 3 and newer |
+| `OPENAI_API_KEY`, `OPENAI_CHAT_MODEL`, `OPENAI_EMBEDDING_MODEL` | OpenAI key and models |
 | `EMBEDDING_DIMENSIONS` | must match the embedding model; also sizes the `vector(n)` column at first migration |
 | `PUBLIC_BASE_URL`, `CORS_ALLOWED_ORIGINS`, `COOKIE_SECURE` | public URLs and cookie security |
+
+**Switching AI provider:** embeddings from Gemini and OpenAI are not comparable. After changing `AI_PROVIDER` or the embedding model, click **Reindex all** on the Knowledge Base page. Reindex rebuilds embeddings from the sections already saved, so files do not need to be uploaded again.
 
 If you change `OPENAI_CHAT_MODEL` to a reasoning model that rejects `temperature`, remove that parameter in `OpenAiClient.chatJson`.
 

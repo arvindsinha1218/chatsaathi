@@ -27,7 +27,7 @@ import java.util.UUID;
 public class AiReplyService {
     private static final Logger log = LoggerFactory.getLogger(AiReplyService.class);
 
-    private final OpenAiClient openAi;
+    private final AiGateway ai;
     private final KnowledgeChunkStore chunks;
     private final TenantRepository tenants;
     private final MessageRepository messages;
@@ -35,9 +35,9 @@ public class AiReplyService {
     private final ObjectMapper mapper;
     private final int topK;
 
-    public AiReplyService(OpenAiClient openAi, KnowledgeChunkStore chunks, TenantRepository tenants,
+    public AiReplyService(AiGateway ai, KnowledgeChunkStore chunks, TenantRepository tenants,
                           MessageRepository messages, UsageService usage, ObjectMapper mapper, AppProperties properties) {
-        this.openAi = openAi;
+        this.ai = ai;
         this.chunks = chunks;
         this.tenants = tenants;
         this.messages = messages;
@@ -54,7 +54,7 @@ public class AiReplyService {
                                   AiSettings settings) {
         Tenant tenant = tenants.findById(tenantId).orElseThrow();
 
-        OpenAiClient.EmbeddingResult queryEmbedding = openAi.embed(List.of(customerMessage));
+        AiProvider.EmbeddingResult queryEmbedding = ai.embedQuery(customerMessage);
         usage.record(tenantId, UsageRecord.EMBEDDING_TOKENS, queryEmbedding.totalTokens());
         List<String> knowledge = chunks.search(tenantId, queryEmbedding.vectors().get(0), topK);
 
@@ -72,13 +72,13 @@ public class AiReplyService {
         }
         prompt.add(Map.of("role", "user", "content", customerMessage));
 
-        OpenAiClient.ChatResult chat = openAi.chatJson(prompt);
+        AiProvider.ChatResult chat = ai.chatJson(prompt);
         return parse(chat, knowledge.size());
     }
 
-    AiResult parse(OpenAiClient.ChatResult chat, int chunksUsed) {
+    AiResult parse(AiProvider.ChatResult chat, int chunksUsed) {
         try {
-            JsonNode j = mapper.readTree(chat.content());
+            JsonNode j = mapper.readTree(stripCodeFence(chat.content()));
             JsonNode lead = j.path("lead");
             return new AiResult(
                     text(j, "reply"),
@@ -95,6 +95,18 @@ public class AiReplyService {
             log.warn("Could not parse AI response as JSON; handing over");
             return AiResult.handover(chat.totalTokens());
         }
+    }
+
+    /** Some models wrap JSON in ```json fences even in JSON mode. */
+    static String stripCodeFence(String s) {
+        if (s == null) return "";
+        String t = s.trim();
+        if (t.startsWith("```")) {
+            int firstNewline = t.indexOf('\n');
+            int lastFence = t.lastIndexOf("```");
+            if (firstNewline > 0 && lastFence > firstNewline) t = t.substring(firstNewline + 1, lastFence).trim();
+        }
+        return t;
     }
 
     private static String text(JsonNode node, String field) {

@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,14 +33,24 @@ public class AiController {
                                @JsonProperty("knowledge_chunks_used") int knowledgeChunksUsed,
                                @JsonProperty("lead_detected") boolean leadDetected) {}
 
+    public record StatusResponse(String provider, String model, boolean configured) {}
+
     private final AiReplyService ai;
+    private final AiGateway gateway;
     private final AiSettingsRepository aiSettings;
     private final UsageService usage;
 
-    public AiController(AiReplyService ai, AiSettingsRepository aiSettings, UsageService usage) {
+    public AiController(AiReplyService ai, AiGateway gateway, AiSettingsRepository aiSettings, UsageService usage) {
         this.ai = ai;
+        this.gateway = gateway;
         this.aiSettings = aiSettings;
         this.usage = usage;
+    }
+
+    /** Which AI provider and model answer customers. Never exposes keys. */
+    @GetMapping("/status")
+    public ApiResponse<StatusResponse> status() {
+        return ApiResponse.ok(new StatusResponse(gateway.name(), gateway.chatModel(), gateway.isConfigured()));
     }
 
     @PostMapping("/test")

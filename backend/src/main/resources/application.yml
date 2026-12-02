@@ -50,6 +50,19 @@ app:
     app-secret: ${WHATSAPP_APP_SECRET:}
     graph-base-url: https://graph.facebook.com
     graph-api-version: ${WHATSAPP_GRAPH_VERSION:v21.0}
+  ai:
+    # openai | gemini | auto (auto = Gemini when only GEMINI_API_KEY is set, otherwise OpenAI)
+    provider: ${AI_PROVIDER:auto}
+  gemini:
+    api-key: ${GEMINI_API_KEY:}
+    base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
+    chat-model: ${GEMINI_CHAT_MODEL:gemini-3.5-flash-lite}
+    embedding-model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+    # gemini-embedding-001 supports 768, 1536 or 3072; must match the vector column.
+    embedding-dimensions: ${EMBEDDING_DIMENSIONS:1536}
+    max-output-tokens: 1024
+    # Gemini 2.x only (ignored for newer models): 0 = no "thinking" on 2.5 Flash. Leave empty to use the model default.
+    thinking-budget: ${GEMINI_THINKING_BUDGET:0}
   openai:
     api-key: ${OPENAI_API_KEY:}
     base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}

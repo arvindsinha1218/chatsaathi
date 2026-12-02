@@ -10,7 +10,9 @@ public record AppProperties(
         Jwt jwt,
         Crypto crypto,
         Whatsapp whatsapp,
+        Ai ai,
         OpenAi openai,
+        Gemini gemini,
         Storage storage,
         Cors cors,
         Cookie cookie) {
@@ -23,6 +25,13 @@ public record AppProperties(
 
     public record OpenAi(String apiKey, String baseUrl, String chatModel, String embeddingModel,
                          int embeddingDimensions, int retrievalTopK, int maxOutputTokens) {}
+
+    /** provider: openai | gemini | auto */
+    public record Ai(String provider) {}
+
+    /** thinkingBudget: tokens the model may spend reasoning; 0 disables it on Flash models, null omits the setting. */
+    public record Gemini(String apiKey, String baseUrl, String chatModel, String embeddingModel,
+                         int embeddingDimensions, int maxOutputTokens, Integer thinkingBudget) {}
 
     public record Storage(String localDir) {}
 
