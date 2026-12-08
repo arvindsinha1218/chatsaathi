@@ -148,6 +148,17 @@ DNS: `A @`, `A app`, `A api` → droplet IP. Firewall: allow only 22, 80 and 443
 
 **Before taking paying customers:** schedule an encrypted off-site `pg_dump` (and test a restore), add uptime monitoring on `/api/v1/actuator/health`, and set up log rotation. A single droplet is not highly available.
 
+## Mobile app (Android + iOS)
+
+`mobile/` is a React Native app (Expo SDK 58, Expo Router) for business owners and their team: home dashboard, inbox with replies and take-over, leads with call and WhatsApp buttons, the assistant test console, and account settings. It signs in through `/api/v1/auth/mobile/*`, which returns the refresh token in the body so the app can keep it in the phone's secure storage. See `mobile/README.md` for running it on a phone or emulator and publishing to the stores.
+
+| App | Folder | Users |
+|---|---|---|
+| Customer web app | `frontend/` | Business owners and teams (desktop, tablet and phone browsers) |
+| Mobile app | `mobile/` | Business owners and teams (Android and iOS) |
+| Admin panel | `admin-web/` | The ChatSaathi team |
+| API | `backend/` | Shared by all three |
+
 ## Platform admin panel
 
 The ChatSaathi team manages all businesses from the admin panel, a **separate web app** in `admin-web/`. It shares the backend API with the customer app (`frontend/`) but nothing else:
