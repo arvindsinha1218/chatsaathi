@@ -42,6 +42,8 @@ services:
       WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET}
       META_APP_ID: ${META_APP_ID:-}
       META_CONFIG_ID: ${META_CONFIG_ID:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       AI_PROVIDER: ${AI_PROVIDER:-auto}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-gemini-3.5-flash-lite}
@@ -68,6 +70,15 @@ services:
     depends_on: [backend]
     ports:
       - "127.0.0.1:8081:80"
+
+  # Platform admin panel for the ChatSaathi team: separate app, same API.
+  admin:
+    build: ./admin-web
+    image: chatsaathi/admin:latest
+    restart: unless-stopped
+    depends_on: [backend]
+    ports:
+      - "127.0.0.1:8082:80"
 
 volumes:
   postgres_data:

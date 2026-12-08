@@ -1,7 +1,8 @@
-# Starts ChatSaathi locally in Docker: Postgres, backend API and dashboard.
+# Starts ChatSaathi locally in Docker: Postgres, backend API, customer app and admin panel.
 #   powershell -ExecutionPolicy Bypass -File scripts\dev-up.ps1            # start (builds only what is missing)
-#   powershell -ExecutionPolicy Bypass -File scripts\dev-up.ps1 -Rebuild   # rebuild backend and dashboard first
-# Dashboard: http://localhost:18081   API: http://localhost:18080/api/v1   Postgres: localhost:15432
+#   powershell -ExecutionPolicy Bypass -File scripts\dev-up.ps1 -Rebuild   # rebuild backend and both apps first
+# Customer app: http://localhost:18081   Admin panel: http://localhost:18082
+# API: http://localhost:18080/api/v1      Postgres: localhost:15432
 # AI keys are read from .env.dev (git-ignored).
 param([switch]$Rebuild)
 
@@ -46,7 +47,7 @@ $defaults = [ordered]@{
     STORAGE_DIR            = '/data/uploads'
     WHATSAPP_APP_SECRET    = 'local-dev-secret'
     WHATSAPP_VERIFY_TOKEN  = 'local-verify'
-    CORS_ALLOWED_ORIGINS   = 'http://localhost:18081'
+    CORS_ALLOWED_ORIGINS   = 'http://localhost:18081,http://localhost:18082'
 }
 $fileKeys = @(Get-Content '.env.dev' | ForEach-Object { if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\S') { $Matches[1] } })
 $envArgs = @()
@@ -61,14 +62,25 @@ docker run -d --name backend --network $network -p 127.0.0.1:18080:8080 `
 
 docker image inspect chatsaathi/frontend:dev *> $null
 if ($Rebuild -or $LASTEXITCODE -ne 0) {
-    Write-Step 'Building dashboard image'
+    Write-Step 'Building customer app image'
     docker build -q -t chatsaathi/frontend:dev frontend | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Dashboard build failed.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Customer app build failed.' }
 }
 
-Write-Step 'Starting dashboard (port 18081)'
+Write-Step 'Starting customer app (port 18081)'
 docker rm -f cs-frontend *> $null
 docker run -d --name cs-frontend --network $network -p 127.0.0.1:18081:80 chatsaathi/frontend:dev | Out-Null
+
+docker image inspect chatsaathi/admin:dev *> $null
+if ($Rebuild -or $LASTEXITCODE -ne 0) {
+    Write-Step 'Building admin panel image'
+    docker build -q -t chatsaathi/admin:dev admin-web | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Admin panel build failed.' }
+}
+
+Write-Step 'Starting admin panel (port 18082)'
+docker rm -f cs-admin *> $null
+docker run -d --name cs-admin --network $network -p 127.0.0.1:18082:80 chatsaathi/admin:dev | Out-Null
 
 Write-Step 'Waiting for the backend to be ready'
 $ready = $false
@@ -87,7 +99,8 @@ if ($aiLine) { Write-Host ($aiLine -replace '.*AiGateway\s*:\s*', '    ') }
 
 Write-Host ''
 Write-Host 'ChatSaathi is running:' -ForegroundColor Green
-Write-Host '    Dashboard  http://localhost:18081'
-Write-Host '    API        http://localhost:18080/api/v1'
+Write-Host '    Customer app  http://localhost:18081'
+Write-Host '    Admin panel   http://localhost:18082'
+Write-Host '    API           http://localhost:18080/api/v1'
 Write-Host '    Stop with  powershell -ExecutionPolicy Bypass -File scripts\dev-down.ps1'
 Start-Process 'http://localhost:18081'

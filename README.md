@@ -148,6 +148,30 @@ DNS: `A @`, `A app`, `A api` → droplet IP. Firewall: allow only 22, 80 and 443
 
 **Before taking paying customers:** schedule an encrypted off-site `pg_dump` (and test a restore), add uptime monitoring on `/api/v1/actuator/health`, and set up log rotation. A single droplet is not highly available.
 
+## Platform admin panel
+
+The ChatSaathi team manages all businesses from the admin panel, a **separate web app** in `admin-web/`. It shares the backend API with the customer app (`frontend/`) but nothing else:
+
+| App | Folder | Local | Production | Signs in through |
+|---|---|---|---|---|
+| Customer app | `frontend/` | http://localhost:18081 | `app.yourbrand.in` | `/api/v1/auth/login` (business users only, cookie `cs_refresh`) |
+| Admin panel | `admin-web/` | http://localhost:18082 | `admin.yourbrand.in` | `/api/v1/auth/admin/login` (platform admins only, cookie `cs_admin_refresh`) |
+
+Admin accounts are refused by the customer app and business accounts by the admin panel. The two use different refresh cookies, so being signed in to one never affects the other. In production, `deploy/nginx/chatsaathi.conf` serves the admin API only on the admin host and has a commented IP allow-list for it.
+
+Run the admin panel on its own with `cd admin-web; npm install; npm run dev` (http://localhost:5174, API proxied to `localhost:8080`), or with everything else via `scripts\dev-up.ps1`.
+
+| Area | What you can do |
+|---|---|
+| **Overview** | Businesses, new sign-ups, active / trial / paid subscriptions, suspended businesses, users, WhatsApp numbers, today's messages, AI replies this month |
+| **Businesses** | Search by business, owner name or email; filter by trial, paid, expired or suspended; see plan, users, numbers, usage and last activity |
+| **Business detail** | Suspend or reactivate the business (signs its users out, stops AI replies, keeps data); suspend or reactivate users; reset a password (one-time password shown once); change plan, extend a trial or record a paid period by hand, with history; connect or disconnect a WhatsApp number for the business; view usage, profile and recent activity |
+| **Activity log** | Sign-ups, sign-ins, connections, exports and every admin action, searchable |
+
+**Create the first admin** by setting `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12+ characters) and restarting. The account is created once, in an internal "ChatSaathi Platform" tenant that never appears in the business list. Change the password under **My account** after the first login, then remove `ADMIN_PASSWORD` from the env.
+
+**How access works:** admin users have the role `SUPER_ADMIN`. Only they can call `/api/v1/admin/**`, and those requests run without a tenant bound, so row-level security lets them see every business. Admins cannot change other admins or their own account from the panel. Business owners and admins can each change their password under **My account** in their own app.
+
 ## Configuration
 
 | Variable | Purpose |

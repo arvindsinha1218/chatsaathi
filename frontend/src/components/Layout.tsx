@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  BookOpen, CreditCard, LayoutDashboard, LogOut, Menu, MessageSquareText, Settings2, Smartphone, Sparkles, Users, X,
+  BookOpen, CreditCard, LayoutDashboard, LogOut, Menu, MessageSquareText, Settings2, Smartphone, Sparkles, UserCog, Users, X,
 } from 'lucide-react';
 import { api, type Subscription, type Summary } from '../api';
 import { useAuth } from '../auth';
@@ -44,7 +44,13 @@ export default function Layout() {
         { to: '/whatsapp', label: 'WhatsApp', icon: Smartphone },
       ],
     },
-    { title: 'Account', items: [{ to: '/billing', label: 'Usage & Billing', icon: CreditCard }] },
+    {
+      title: 'Account',
+      items: [
+        { to: '/billing', label: 'Usage & Billing', icon: CreditCard },
+        { to: '/account', label: 'My account', icon: UserCog },
+      ],
+    },
   ];
 
   const daysLeft = sub ? Math.max(0, Math.ceil((new Date(sub.currentPeriodEnd).getTime() - Date.now()) / 86_400_000)) : null;

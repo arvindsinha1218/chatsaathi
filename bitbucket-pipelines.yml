@@ -10,11 +10,17 @@ pipelines:
               - cd backend
               - mvn -B verify
         - step:
-            name: Frontend build
+            name: Customer app build
             image: node:20
-            caches: [node]
             script:
               - cd frontend
+              - npm ci --no-audit --no-fund
+              - npm run build
+        - step:
+            name: Admin panel build
+            image: node:20
+            script:
+              - cd admin-web
               - npm ci --no-audit --no-fund
               - npm run build
   branches:

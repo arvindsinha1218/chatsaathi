@@ -6,7 +6,7 @@ param([switch]$DeleteData)
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-docker rm -f backend cs-frontend *> $null
+docker rm -f backend cs-frontend cs-admin *> $null
 if ($DeleteData) {
     docker compose -f docker-compose.dev.yml -p chatsaathi-dev down -v
     Write-Host 'Stopped ChatSaathi and deleted the local database.' -ForegroundColor Yellow

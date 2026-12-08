@@ -12,6 +12,7 @@ import Knowledge from './pages/Knowledge';
 import Settings from './pages/Settings';
 import WhatsApp from './pages/WhatsApp';
 import Billing from './pages/Billing';
+import Account from './pages/Account';
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/whatsapp" element={<WhatsApp />} />
         <Route path="/billing" element={<Billing />} />
+        <Route path="/account" element={<Account />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
