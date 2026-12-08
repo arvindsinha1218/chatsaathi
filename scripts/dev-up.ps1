@@ -40,13 +40,23 @@ if ($Rebuild -or -not (Test-Path $jar)) {
 }
 
 Write-Step 'Starting backend API (port 18080)'
+# Local defaults, used only for keys that .env.dev does not set (docker -e would otherwise override the file).
+$defaults = [ordered]@{
+    DB_HOST                = 'postgres'
+    STORAGE_DIR            = '/data/uploads'
+    WHATSAPP_APP_SECRET    = 'local-dev-secret'
+    WHATSAPP_VERIFY_TOKEN  = 'local-verify'
+    CORS_ALLOWED_ORIGINS   = 'http://localhost:18081'
+}
+$fileKeys = @(Get-Content '.env.dev' | ForEach-Object { if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\S') { $Matches[1] } })
+$envArgs = @()
+foreach ($key in $defaults.Keys) {
+    if ($fileKeys -notcontains $key) { $envArgs += @('-e', "$key=$($defaults[$key])") }
+}
 docker rm -f backend *> $null
 docker run -d --name backend --network $network -p 127.0.0.1:18080:8080 `
     -v "${root}\backend\target:/app:ro" -v chatsaathi-uploads:/data/uploads `
-    --env-file "${root}\.env.dev" `
-    -e DB_HOST=postgres -e STORAGE_DIR=/data/uploads `
-    -e WHATSAPP_APP_SECRET=local-dev-secret -e WHATSAPP_VERIFY_TOKEN=local-verify `
-    -e CORS_ALLOWED_ORIGINS=http://localhost:18081 `
+    --env-file "${root}\.env.dev" @envArgs `
     eclipse-temurin:17-jre java -jar /app/assistant-0.1.0.jar | Out-Null
 
 docker image inspect chatsaathi/frontend:dev *> $null
