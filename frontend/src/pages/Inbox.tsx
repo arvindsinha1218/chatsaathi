@@ -99,7 +99,7 @@ export default function Inbox() {
   const name = (c: Conversation) => c.contactName || `+${c.contactPhone}`;
 
   return (
-    <div className="-mx-4 -my-6 flex h-[calc(100vh-57px)] sm:-mx-6 lg:-mx-10 lg:-my-9 lg:h-screen">
+    <div className="-mx-4 -my-6 flex h-[calc(100dvh-57px)] sm:-mx-6 lg:-mx-10 lg:-my-9 lg:h-dvh">
       {/* List */}
       <div className={`flex w-full flex-col border-r border-slate-200 bg-white md:w-[340px] md:shrink-0 ${selectedId ? 'hidden md:flex' : 'flex'}`}>
         <div className="border-b border-slate-100 px-4 pb-3 pt-5">
@@ -162,7 +162,7 @@ export default function Inbox() {
                   {selected.aiEnabled ? <><Bot className="h-3.5 w-3.5 text-brand-600" /> AI is replying</> : <><UserRound className="h-3.5 w-3.5 text-saffron-600" /> Your team is replying</>}
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex shrink-0 gap-1 sm:gap-2">
                 {selected.aiEnabled ? (
                   <button className="btn-secondary px-3 py-2" onClick={() => act(() => api(`/conversations/${selected.id}/assign`, { method: 'PUT', body: { userId: user?.id } }))}>
                     <Hand className="h-4 w-4" /> <span className="hidden sm:inline">Take over</span>

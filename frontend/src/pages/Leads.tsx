@@ -73,12 +73,12 @@ export default function Leads() {
       />
       <ErrorNote message={error} />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="-mx-4 mb-6 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-5">
         {STAGES.map((s) => (
           <button
             key={s.key}
             onClick={() => setStage(stage === s.key ? '' : s.key)}
-            className={`card overflow-hidden p-4 text-left transition hover:shadow-lift ${stage === s.key ? 'ring-2 ring-brand-500' : ''}`}
+            className={`card min-w-[132px] shrink-0 snap-start overflow-hidden p-4 text-left transition hover:shadow-lift sm:min-w-0 ${stage === s.key ? 'ring-2 ring-brand-500' : ''}`}
           >
             <div className="text-xs font-semibold uppercase tracking-wide text-ink-500">{s.label}</div>
             <div className="mt-1 font-display text-2xl font-bold tabular-nums">{counts[s.key] ?? 0}</div>
@@ -108,12 +108,45 @@ export default function Leads() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input id="lead-search" className="input py-2 pl-9" placeholder="Search leads" value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
-          <span className="text-sm text-ink-500">{visible.length} lead{visible.length === 1 ? '' : 's'}{stage && ` · ${STAGES.find((s) => s.key === stage)?.label}`}</span>
+          <span className="text-xs text-ink-500 sm:text-sm">{visible.length} lead{visible.length === 1 ? '' : 's'}{stage && ` · ${STAGES.find((s) => s.key === stage)?.label}`}</span>
         </div>
         {visible.length === 0 ? (
           <EmptyState icon={UserPlus} title="No leads here yet" text="The AI saves a lead whenever a customer shows interest in buying, enrolling or booking." />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Phones: one card per lead */}
+          <ul className="divide-y divide-slate-100 md:hidden">
+            {visible.map((l) => (
+              <li key={l.id} className="space-y-3 px-4 py-4">
+                <div className="flex items-start gap-3">
+                  <Avatar name={l.name || l.phoneNumber} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-semibold">{l.name || 'Unknown'}</span>
+                      <span className="shrink-0 text-[11px] text-ink-500">{timeAgo(l.createdAt)}</span>
+                    </div>
+                    {l.phoneNumber && (
+                      <a href={`tel:+${l.phoneNumber.replace(/^\+/, '')}`} className="text-xs font-medium tabular-nums text-brand-700">+{l.phoneNumber.replace(/^\+/, '')}</a>
+                    )}
+                    {l.enquiry && <p className="mt-1 text-sm text-ink-600">{l.enquiry}</p>}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pl-11">
+                  <select aria-label="Stage" className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold outline-none ${SELECT_TONE[l.status] ?? ''}`}
+                    value={l.status} onChange={(e) => update(l.id, { status: e.target.value })}>
+                    {STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                  </select>
+                  {l.source === 'WHATSAPP_AI'
+                    ? <span className="chip bg-brand-50 text-brand-700"><Sparkles className="h-3 w-3" /> AI</span>
+                    : <span className="chip bg-slate-100 text-slate-600">Manual</span>}
+                </div>
+                <input aria-label="Notes" className="input ml-11 w-[calc(100%-2.75rem)] py-2 text-xs" defaultValue={l.notes ?? ''} placeholder="Add a note"
+                  onBlur={(e) => e.target.value !== (l.notes ?? '') && update(l.id, { notes: e.target.value })} />
+              </li>
+            ))}
+          </ul>
+          {/* Tablets and up: table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[820px] text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-ink-500">
@@ -168,6 +201,7 @@ export default function Leads() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
     </div>

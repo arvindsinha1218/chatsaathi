@@ -122,13 +122,13 @@ export default function Knowledge() {
       <ErrorNote message={error} />
       <SuccessNote message={notice} />
 
-      <div className="mb-6 grid grid-cols-3 gap-3">
+      <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-3">
         {[
           { label: 'Sources', value: docs.length, icon: BookOpen },
           { label: 'Ready', value: ready, icon: Sparkles },
           { label: 'Sections learned', value: sections, icon: Layers },
         ].map(({ label, value, icon: Icon }) => (
-          <div key={label} className="card flex items-center gap-3 p-4">
+          <div key={label} className="card flex items-center gap-3 p-3 sm:p-4">
             <span className="hidden h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 sm:inline-flex"><Icon className="h-5 w-5" /></span>
             <div>
               <div className="font-display text-2xl font-bold tabular-nums leading-none">{value}</div>
@@ -140,9 +140,9 @@ export default function Knowledge() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-6">
-          <form onSubmit={add} className="card p-6">
+          <form onSubmit={add} className="card p-4 sm:p-6">
             <div className="mb-5 flex gap-1 rounded-xl bg-slate-100 p-1">
-              {([['faq', 'FAQ'], ['text', 'Text'], ['file', 'Upload file']] as const).map(([k, l]) => (
+              {([['faq', 'FAQ'], ['text', 'Text'], ['file', 'File']] as const).map(([k, l]) => (
                 <button type="button" key={k} onClick={() => setTab(k)} className={`tab flex-1 ${tab === k ? 'tab-active' : ''}`}>{l}</button>
               ))}
             </div>
@@ -172,9 +172,9 @@ export default function Knowledge() {
                 <input id="kb-file" type="file" accept=".pdf,.txt,.md,.csv" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               </label>
             )}
-            <div className="mt-5 flex items-center justify-between gap-3">
+            <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-ink-500">Start with your 10 most common customer questions.</p>
-              <button className="btn-primary" disabled={tab === 'file' && !file}>Add to knowledge base</button>
+              <button className="btn-primary w-full whitespace-nowrap sm:w-auto" disabled={tab === 'file' && !file}>Add to knowledge base</button>
             </div>
           </form>
 

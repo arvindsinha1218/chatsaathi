@@ -12,13 +12,13 @@ function greeting() {
 
 function StatCard({ icon: Icon, label, value, hint, tone }: { icon: typeof Bot; label: string; value: string; hint?: string; tone: string }) {
   return (
-    <div className="card p-5">
-      <div className="flex items-start justify-between">
-        <div className="text-sm font-medium text-ink-500">{label}</div>
-        <span className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}><Icon className="h-[18px] w-[18px]" /></span>
+    <div className="card p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="text-[13px] font-medium leading-snug text-ink-500 sm:text-sm">{label}</div>
+        <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:h-9 sm:w-9 ${tone}`}><Icon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /></span>
       </div>
-      <div className="mt-3 font-display text-[32px] font-bold leading-none tracking-tight tabular-nums">{value}</div>
-      {hint && <div className="mt-2 text-xs text-ink-500">{hint}</div>}
+      <div className="mt-3 font-display text-[26px] font-bold leading-none tracking-tight tabular-nums sm:text-[32px]">{value}</div>
+      {hint && <div className="mt-2 text-[11px] leading-snug text-ink-500 sm:text-xs">{hint}</div>}
     </div>
   );
 }
@@ -86,7 +86,7 @@ function UsageRing({ used, limit }: { used: number; limit: number }) {
   const pct = limit > 0 ? Math.min(1, used / limit) : 0;
   const r = 52, c = 2 * Math.PI * r;
   return (
-    <svg viewBox="0 0 128 128" className="h-32 w-32" aria-hidden="true">
+    <svg viewBox="0 0 128 128" className="h-24 w-24 shrink-0 sm:h-32 sm:w-32" aria-hidden="true">
       <circle cx="64" cy="64" r={r} className="fill-none stroke-slate-100" strokeWidth="12" />
       {pct > 0 && (
         <circle cx="64" cy="64" r={r} className={`fill-none ${pct > 0.9 ? 'stroke-saffron-500' : 'stroke-brand-500'}`} strokeWidth="12" strokeLinecap="round"
@@ -132,7 +132,7 @@ export default function Dashboard() {
       </div>
       <ErrorNote message={error} />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard icon={MessageSquareText} label="Today's messages" value={fmt(s?.messagesToday)} hint="Sent and received today" tone="bg-sky-50 text-sky-600" />
         <StatCard icon={UserPlus} label="New leads" value={fmt(s?.newLeadsThisWeek)} hint={s ? `Last 7 days · ${s.totalLeads} total` : undefined} tone="bg-violet-50 text-violet-600" />
         <StatCard icon={Bot} label="Handled by AI" value={s?.aiHandledPercent == null ? '–' : `${s.aiHandledPercent}%`} hint="Share of replies this month" tone="bg-brand-50 text-brand-600" />
@@ -140,7 +140,7 @@ export default function Dashboard() {
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
-        <div className="card p-6 xl:col-span-2">
+        <div className="card p-4 sm:p-6 xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-semibold">Conversation activity</h2>
@@ -156,7 +156,7 @@ export default function Dashboard() {
         </div>
 
         <div className="space-y-6">
-          <div className="card flex items-center gap-5 p-6">
+          <div className="card flex items-center gap-4 p-4 sm:gap-5 sm:p-6">
             <UsageRing used={s?.aiRepliesUsed ?? 0} limit={s?.aiRepliesLimit ?? 0} />
             <div>
               <h2 className="font-semibold">AI replies</h2>
@@ -202,7 +202,7 @@ export default function Dashboard() {
           <ul className="divide-y divide-slate-100">
             {convs.map((c) => (
               <li key={c.id}>
-                <Link to="/inbox" className="flex items-center gap-4 px-6 py-3.5 hover:bg-slate-50">
+                <Link to="/inbox" className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50 sm:gap-4 sm:px-6">
                   <Avatar name={c.contactName || c.contactPhone} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold">{c.contactName || `+${c.contactPhone}`}</div>
