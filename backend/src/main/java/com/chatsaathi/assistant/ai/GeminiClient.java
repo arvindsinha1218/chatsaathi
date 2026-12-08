@@ -142,13 +142,32 @@ public class GeminiClient implements AiProvider {
         return new EmbeddingResult(out, 0); // batchEmbedContents does not report token usage
     }
 
+    /** Retries once on temporary overload (429 / 503), which Gemini returns during demand spikes. */
     private JsonNode post(String path, String model, Object body) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                JsonNode resp = rest.post().uri(path, model).contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(JsonNode.class);
+                if (resp == null) throw new IllegalStateException("Empty response from Gemini");
+                return resp;
+            } catch (RestClientResponseException e) {
+                int code = e.getStatusCode().value();
+                if ((code == 429 || code == 503) && attempt < MAX_ATTEMPTS) {
+                    sleep(RETRY_DELAY_MS * attempt);
+                    continue;
+                }
+                throw new ApiException(HttpStatus.BAD_GATEWAY, "Gemini error " + code + ": " + EmbeddingUtil.errorMessage(e));
+            }
+        }
+    }
+
+    static final int MAX_ATTEMPTS = 2;
+    static final long RETRY_DELAY_MS = 1500;
+
+    private static void sleep(long ms) {
         try {
-            JsonNode resp = rest.post().uri(path, model).contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(JsonNode.class);
-            if (resp == null) throw new IllegalStateException("Empty response from Gemini");
-            return resp;
-        } catch (RestClientResponseException e) {
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "Gemini error " + e.getStatusCode().value() + ": " + EmbeddingUtil.errorMessage(e));
+            Thread.sleep(ms);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
         }
     }
 

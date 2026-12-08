@@ -31,6 +31,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/auth/register", "/auth/login", "/auth/refresh", "/auth/logout").permitAll()
                         .requestMatchers("/auth/admin/login", "/auth/admin/refresh", "/auth/admin/logout").permitAll()
+                        .requestMatchers("/auth/mobile/login", "/auth/mobile/refresh", "/auth/mobile/logout").permitAll()
                         .requestMatchers("/webhooks/**", "/billing/webhook", "/billing/plans").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         .anyRequest().authenticated())

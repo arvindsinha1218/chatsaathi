@@ -76,6 +76,34 @@ public class AuthController {
                 .body(ApiResponse.ok(null));
     }
 
+    // ---------- mobile app (business users) ----------
+    // Native apps cannot rely on browser cookies, so the refresh token travels in the body and the app keeps it
+    // in the device's secure storage (Keychain / Android Keystore). Same rotation and revocation as the web.
+
+    public record MobileAuthResponse(String accessToken, long expiresIn, String refreshToken, UserController.UserDto user) {}
+
+    public record RefreshRequest(@NotBlank @Size(max = 200) String refreshToken) {}
+
+    @PostMapping("/mobile/login")
+    public ApiResponse<MobileAuthResponse> mobileLogin(@Valid @RequestBody LoginRequest req) {
+        return ApiResponse.ok(mobile(authService.login(req.email(), req.password(), AuthService.Audience.CUSTOMER)));
+    }
+
+    @PostMapping("/mobile/refresh")
+    public ApiResponse<MobileAuthResponse> mobileRefresh(@Valid @RequestBody RefreshRequest req) {
+        return ApiResponse.ok(mobile(authService.refresh(req.refreshToken(), AuthService.Audience.CUSTOMER)));
+    }
+
+    @PostMapping("/mobile/logout")
+    public ApiResponse<Void> mobileLogout(@RequestBody(required = false) RefreshRequest req) {
+        authService.logout(req == null ? null : req.refreshToken());
+        return ApiResponse.ok(null);
+    }
+
+    private static MobileAuthResponse mobile(AuthService.TokenPair pair) {
+        return new MobileAuthResponse(pair.accessToken(), pair.expiresIn(), pair.refreshToken(), UserController.toDto(pair.user(), pair.tenant()));
+    }
+
     // ---------- admin panel ----------
 
     @PostMapping("/admin/login")
