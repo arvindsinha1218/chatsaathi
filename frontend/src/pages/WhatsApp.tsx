@@ -5,6 +5,18 @@ import { EmptyState, ErrorNote, PageHeader, Spinner, StatusBadge, SuccessNote } 
 
 type ConnectInfo = { mode: string; embeddedSignupAvailable: boolean; webhookUrl: string; steps: string[] };
 
+/** Catches the usual mistakes (browser autofill, phone number instead of its ID) before anything is sent to Meta. */
+function checkForm(f: { wabaId: string; phoneNumberId: string; accessToken: string }): string | null {
+  const ids: [string, string][] = [['WhatsApp Business Account ID', f.wabaId.trim()], ['Phone number ID', f.phoneNumberId.trim()]];
+  for (const [label, v] of ids) {
+    if (v.includes('@')) return `${label} contains an email address. Your browser may have autofilled it. Copy the numeric ID from WhatsApp Manager instead.`;
+    if (!/^\d{12,20}$/.test(v)) return `${label} should be a numeric ID of 12 to 20 digits from WhatsApp Manager${label === 'Phone number ID' ? ', not the phone number itself' : ''}.`;
+  }
+  const t = f.accessToken.trim();
+  if (t.length < 50 || /\s/.test(t)) return 'The access token looks too short. Meta system user tokens start with "EAA" and are usually more than 150 characters. Check your browser did not autofill a password here.';
+  return null;
+}
+
 export default function WhatsApp() {
   const [info, setInfo] = useState<ConnectInfo | null>(null);
   const [accounts, setAccounts] = useState<WhatsAppAccount[]>([]);
@@ -25,9 +37,14 @@ export default function WhatsApp() {
 
   const connect = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
     setError(null);
     setNotice(null);
+    const problem = checkForm(form);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setBusy(true);
     try {
       const acc = await api<WhatsAppAccount>('/whatsapp/accounts', { method: 'POST', body: form });
       setNotice(`Connected ${acc.displayPhoneNumber ?? acc.phoneNumberId}.`);
@@ -102,17 +119,32 @@ export default function WhatsApp() {
             )}
           </div>
 
-          <form onSubmit={connect} className="card p-6">
+          <form onSubmit={connect} className="card p-6" autoComplete="off">
             <div className="flex items-center gap-2 font-semibold"><Link2 className="h-4 w-4 text-brand-600" /> Connect a number</div>
             <p className="mt-1 text-sm text-ink-500">Enter the details from Meta Business Manager. We check them with Meta before saving.</p>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <div><label className="label" htmlFor="waba">WhatsApp Business Account ID</label><input id="waba" className="input font-mono" required value={form.wabaId} onChange={(e) => setForm({ ...form, wabaId: e.target.value })} /></div>
-              <div><label className="label" htmlFor="pnid">Phone number ID</label><input id="pnid" className="input font-mono" required value={form.phoneNumberId} onChange={(e) => setForm({ ...form, phoneNumberId: e.target.value })} /></div>
+              <div>
+                <label className="label" htmlFor="waba">WhatsApp Business Account ID</label>
+                <input id="waba" name="whatsapp_business_account_id" className="input font-mono" required inputMode="numeric" autoComplete="off"
+                  data-lpignore="true" data-1p-ignore="true" placeholder="e.g. 102345678901234"
+                  value={form.wabaId} onChange={(e) => setForm({ ...form, wabaId: e.target.value })} />
+                <p className="hint">Numeric ID shown in WhatsApp Manager → Account tools.</p>
+              </div>
+              <div>
+                <label className="label" htmlFor="pnid">Phone number ID</label>
+                <input id="pnid" name="whatsapp_phone_number_id" className="input font-mono" required inputMode="numeric" autoComplete="off"
+                  data-lpignore="true" data-1p-ignore="true" placeholder="e.g. 109876543210987"
+                  value={form.phoneNumberId} onChange={(e) => setForm({ ...form, phoneNumberId: e.target.value })} />
+                <p className="hint">Meta's ID for the number (API Setup page), not the phone number.</p>
+              </div>
               <div className="sm:col-span-2">
                 <label className="label" htmlFor="token">System user access token</label>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input id="token" className="input pl-9 font-mono" type="password" autoComplete="off" required value={form.accessToken} onChange={(e) => setForm({ ...form, accessToken: e.target.value })} />
+                  {/* new-password stops browsers filling in a saved login password here */}
+                  <input id="token" name="whatsapp_system_user_token" className="input pl-9 font-mono" type="password" autoComplete="new-password"
+                    data-lpignore="true" data-1p-ignore="true" placeholder="EAA…" required spellCheck={false}
+                    value={form.accessToken} onChange={(e) => setForm({ ...form, accessToken: e.target.value })} />
                 </div>
                 <p className="hint flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5 text-brand-600" /> Encrypted before it is stored. Never shown again or sent back to the browser.</p>
               </div>

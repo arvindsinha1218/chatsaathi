@@ -11,6 +11,7 @@ import com.chatsaathi.assistant.common.CryptoService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,9 +35,11 @@ import java.util.UUID;
 @RequestMapping("/whatsapp")
 public class WhatsAppController {
 
-    public record ConnectRequest(@NotBlank @Size(max = 100) String wabaId,
-                                 @NotBlank @Size(max = 100) String phoneNumberId,
-                                 @NotBlank String accessToken) {}
+    /** Shape checks stop autofilled emails, phone numbers or passwords from being sent to Meta as credentials. */
+    public record ConnectRequest(
+            @NotBlank @Pattern(regexp = "\\s*\\d{12,20}\\s*", message = "must be the numeric WhatsApp Business Account ID (12-20 digits)") String wabaId,
+            @NotBlank @Pattern(regexp = "\\s*\\d{12,20}\\s*", message = "must be Meta's numeric phone number ID (12-20 digits), not the phone number") String phoneNumberId,
+            @NotBlank @Size(min = 50, max = 1000, message = "does not look like a Meta system user access token") String accessToken) {}
 
     public record DisconnectRequest(@NotNull UUID accountId) {}
 
