@@ -1,8 +1,6 @@
 package com.chatsaathi.assistant.whatsapp;
 
 import com.chatsaathi.assistant.auth.CurrentUser;
-import com.chatsaathi.assistant.billing.Plan;
-import com.chatsaathi.assistant.billing.UsageService;
 import com.chatsaathi.assistant.common.ApiException;
 import com.chatsaathi.assistant.common.ApiResponse;
 import com.chatsaathi.assistant.common.AppProperties;
@@ -69,18 +67,18 @@ public class WhatsAppController {
     private final WhatsAppAccountRepository accounts;
     private final WhatsAppClient client;
     private final CryptoService crypto;
-    private final UsageService usage;
     private final AuditService audit;
     private final AppProperties properties;
+    private final WhatsAppOnboardingService onboarding;
 
     public WhatsAppController(WhatsAppAccountRepository accounts, WhatsAppClient client, CryptoService crypto,
-                              UsageService usage, AuditService audit, AppProperties properties) {
+                              AuditService audit, AppProperties properties, WhatsAppOnboardingService onboarding) {
         this.accounts = accounts;
         this.client = client;
         this.crypto = crypto;
-        this.usage = usage;
         this.audit = audit;
         this.properties = properties;
+        this.onboarding = onboarding;
     }
 
     /** What the dashboard needs to start onboarding. App id and configuration id are public by design; the secret never leaves the server. */
@@ -107,26 +105,8 @@ public class WhatsAppController {
     @PostMapping("/accounts")
     @PreAuthorize("hasRole('OWNER')")
     public ApiResponse<AccountDto> connect(@Valid @RequestBody ConnectRequest req) {
-        UUID tenantId = CurrentUser.tenantId();
-        String phoneNumberId = req.phoneNumberId().trim();
-        String token = req.accessToken().trim();
-        WhatsAppAccount account = claimNumber(tenantId, phoneNumberId);
-
-        String display;
-        try {
-            display = client.fetchDisplayPhoneNumber(phoneNumberId, token);
-        } catch (WhatsAppSendException e) {
-            throw ApiException.badRequest("Could not verify these credentials with Meta: " + e.getMessage());
-        }
-
-        account.wabaId = req.wabaId().trim();
-        account.displayPhoneNumber = display;
-        account.accessTokenEncrypted = crypto.encrypt(token);
-        account.onboardingMethod = WhatsAppAccount.MANUAL;
-        account.status = WhatsAppAccount.ACTIVE;
-        accounts.save(account);
-        audit.log(tenantId, CurrentUser.userId(), "WHATSAPP_CONNECTED", "method=MANUAL phone_number_id=" + account.phoneNumberId);
-        return ApiResponse.ok(toDto(account));
+        return ApiResponse.ok(toDto(onboarding.connectManual(CurrentUser.tenantId(), CurrentUser.userId(),
+                req.wabaId().trim(), req.phoneNumberId().trim(), req.accessToken().trim(), "owner")));
     }
 
     /**
@@ -143,7 +123,7 @@ public class WhatsAppController {
         UUID tenantId = CurrentUser.tenantId();
         String wabaId = req.wabaId().trim();
         String phoneNumberId = req.phoneNumberId().trim();
-        WhatsAppAccount account = claimNumber(tenantId, phoneNumberId);
+        WhatsAppAccount account = onboarding.claimNumber(tenantId, phoneNumberId);
 
         String token;
         try {
@@ -190,26 +170,6 @@ public class WhatsAppController {
                 "method=EMBEDDED_SIGNUP phone_number_id=" + phoneNumberId + (req.coexistence() ? " coexistence=true" : "")
                         + (warnings.isEmpty() ? "" : " registration=failed"));
         return ApiResponse.ok(new EmbeddedSignupResponse(toDto(account), pin, warnings));
-    }
-
-    /** Plan and ownership checks shared by both onboarding paths. Returns the existing or a new (unsaved) account. */
-    private WhatsAppAccount claimNumber(UUID tenantId, String phoneNumberId) {
-        Plan plan = usage.activePlan(tenantId)
-                .orElseThrow(() -> new ApiException(HttpStatus.PAYMENT_REQUIRED, "Your subscription is not active"));
-        WhatsAppAccount account = accounts.findByPhoneNumberId(phoneNumberId).orElse(null);
-        if (account != null && !account.tenantId.equals(tenantId)) {
-            throw new ApiException(HttpStatus.CONFLICT, "This phone number is already connected to another business");
-        }
-        boolean alreadyActive = account != null && WhatsAppAccount.ACTIVE.equals(account.status);
-        if (!alreadyActive && accounts.countByTenantIdAndStatus(tenantId, WhatsAppAccount.ACTIVE) >= plan.maxWhatsappNumbers) {
-            throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "Your plan allows " + plan.maxWhatsappNumbers + " WhatsApp number(s)");
-        }
-        if (account == null) {
-            account = new WhatsAppAccount();
-            account.tenantId = tenantId;
-            account.phoneNumberId = phoneNumberId;
-        }
-        return account;
     }
 
     @GetMapping("/accounts")

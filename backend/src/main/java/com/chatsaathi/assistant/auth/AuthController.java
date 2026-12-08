@@ -20,13 +20,20 @@ import java.time.Duration;
 
 /**
  * Access tokens are returned in the body (kept in memory by the SPA).
- * Refresh tokens are only ever sent as an HttpOnly cookie scoped to /api/v1/auth.
+ * Refresh tokens are only ever sent as an HttpOnly cookie.
+ * <p>
+ * Two audiences, kept apart: the customer app uses /auth/login|refresh|logout (business users only, cookie
+ * cs_refresh), the admin panel uses /auth/admin/login|refresh|logout (platform admins only, cookie
+ * cs_admin_refresh). Separate cookie names mean signing in to one app never replaces the other's session,
+ * even when both run on the same host.
  */
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
     static final String REFRESH_COOKIE = "cs_refresh";
     static final String COOKIE_PATH = "/api/v1/auth";
+    static final String ADMIN_REFRESH_COOKIE = "cs_admin_refresh";
+    static final String ADMIN_COOKIE_PATH = "/api/v1/auth/admin";
 
     public record RegisterRequest(@NotBlank @Size(max = 150) String businessName, @Size(max = 80) String businessType,
                                   @NotBlank @Size(max = 150) String name, @NotBlank @Email String email,
@@ -46,40 +53,62 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest req) {
-        return respond(authService.register(req.businessName(), req.businessType(), req.name(), req.email(), req.password()));
+        return respond(authService.register(req.businessName(), req.businessType(), req.name(), req.email(), req.password()), false);
     }
+
+    // ---------- customer app ----------
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest req) {
-        return respond(authService.login(req.email(), req.password()));
+        return respond(authService.login(req.email(), req.password(), AuthService.Audience.CUSTOMER), false);
     }
 
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<AuthResponse>> refresh(@CookieValue(name = REFRESH_COOKIE, required = false) String token) {
-        return respond(authService.refresh(token));
+        return respond(authService.refresh(token, AuthService.Audience.CUSTOMER), false);
     }
 
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(@CookieValue(name = REFRESH_COOKIE, required = false) String token) {
         authService.logout(token);
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO).toString())
+                .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO, false).toString())
                 .body(ApiResponse.ok(null));
     }
 
-    private ResponseEntity<ApiResponse<AuthResponse>> respond(AuthService.TokenPair pair) {
+    // ---------- admin panel ----------
+
+    @PostMapping("/admin/login")
+    public ResponseEntity<ApiResponse<AuthResponse>> adminLogin(@Valid @RequestBody LoginRequest req) {
+        return respond(authService.login(req.email(), req.password(), AuthService.Audience.ADMIN), true);
+    }
+
+    @PostMapping("/admin/refresh")
+    public ResponseEntity<ApiResponse<AuthResponse>> adminRefresh(@CookieValue(name = ADMIN_REFRESH_COOKIE, required = false) String token) {
+        return respond(authService.refresh(token, AuthService.Audience.ADMIN), true);
+    }
+
+    @PostMapping("/admin/logout")
+    public ResponseEntity<ApiResponse<Void>> adminLogout(@CookieValue(name = ADMIN_REFRESH_COOKIE, required = false) String token) {
+        authService.logout(token);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO, true).toString())
+                .body(ApiResponse.ok(null));
+    }
+
+    private ResponseEntity<ApiResponse<AuthResponse>> respond(AuthService.TokenPair pair, boolean admin) {
         AuthResponse body = new AuthResponse(pair.accessToken(), pair.expiresIn(), UserController.toDto(pair.user(), pair.tenant()));
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie(pair.refreshToken(), pair.refreshTtl()).toString())
+                .header(HttpHeaders.SET_COOKIE, cookie(pair.refreshToken(), pair.refreshTtl(), admin).toString())
                 .body(ApiResponse.ok(body));
     }
 
-    private ResponseCookie cookie(String value, Duration maxAge) {
-        return ResponseCookie.from(REFRESH_COOKIE, value)
+    private ResponseCookie cookie(String value, Duration maxAge, boolean admin) {
+        return ResponseCookie.from(admin ? ADMIN_REFRESH_COOKIE : REFRESH_COOKIE, value)
                 .httpOnly(true)
                 .secure(secureCookie)
-                .sameSite("Lax")
-                .path(COOKIE_PATH)
+                .sameSite(admin ? "Strict" : "Lax")
+                .path(admin ? ADMIN_COOKIE_PATH : COOKIE_PATH)
                 .maxAge(maxAge)
                 .build();
     }

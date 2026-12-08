@@ -1,5 +1,6 @@
 package com.chatsaathi.assistant.auth;
 
+import com.chatsaathi.assistant.admin.AdminRoles;
 import com.chatsaathi.assistant.billing.Plan;
 import com.chatsaathi.assistant.billing.Subscription;
 import com.chatsaathi.assistant.billing.SubscriptionRepository;
@@ -92,13 +93,17 @@ public class AuthService {
     }
 
     @Transactional
-    public TokenPair login(String email, String password) {
+    public TokenPair login(String email, String password, Audience audience) {
         AppUser user = users.findByEmail(email.trim().toLowerCase(Locale.ROOT))
                 .filter(u -> passwordEncoder.matches(password, u.passwordHash))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Invalid email or password"));
+        requireAudience(user, audience);
         Tenant tenant = tenants.findById(user.tenantId).orElseThrow();
-        if (!"ACTIVE".equals(user.status) || !"ACTIVE".equals(tenant.status)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Account is not active");
+        if (!"ACTIVE".equals(user.status)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Your user account is suspended. Please contact your business owner or support.");
+        }
+        if (!"ACTIVE".equals(tenant.status)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "This business account is suspended. Please contact support.");
         }
         audit.log(tenant.id, user.id, "USER_LOGIN", null);
         return issueTokens(user, tenant);
@@ -106,7 +111,7 @@ public class AuthService {
 
     /** Rotates the refresh token: the presented token is revoked and a new pair is issued. */
     @Transactional
-    public TokenPair refresh(String rawRefreshToken) {
+    public TokenPair refresh(String rawRefreshToken, Audience audience) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Missing refresh token");
         }
@@ -117,8 +122,40 @@ public class AuthService {
         refreshTokens.save(token);
         AppUser user = users.findById(token.userId).filter(u -> "ACTIVE".equals(u.status))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Account is not active"));
-        Tenant tenant = tenants.findById(user.tenantId).orElseThrow();
+        requireAudience(user, audience);
+        Tenant tenant = tenants.findById(user.tenantId).filter(t -> "ACTIVE".equals(t.status))
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "This business account is suspended. Please contact support."));
         return issueTokens(user, tenant);
+    }
+
+    /** Which app is signing in: the customer app (business users) or the admin panel (platform admins). */
+    public enum Audience { CUSTOMER, ADMIN }
+
+    /** Keeps the two apps apart: admins cannot use the customer app and business users cannot use the admin panel. */
+    static void requireAudience(AppUser user, Audience audience) {
+        boolean isAdmin = AdminRoles.SUPER_ADMIN.equals(user.role);
+        if (audience == Audience.ADMIN && !isAdmin) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "This account cannot sign in to the admin panel.");
+        }
+        if (audience == Audience.CUSTOMER && isAdmin) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Platform admin accounts sign in at the admin panel, not the business app.");
+        }
+    }
+
+    /** Changes the signed-in user's password and signs them out of every other session. */
+    @Transactional
+    public void changePassword(java.util.UUID userId, String currentPassword, String newPassword) {
+        AppUser user = users.findById(userId).orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Not authenticated"));
+        if (!passwordEncoder.matches(currentPassword, user.passwordHash)) {
+            throw ApiException.badRequest("Your current password is incorrect");
+        }
+        if (passwordEncoder.matches(newPassword, user.passwordHash)) {
+            throw ApiException.badRequest("Choose a password different from your current one");
+        }
+        user.passwordHash = passwordEncoder.encode(newPassword);
+        users.save(user);
+        refreshTokens.revokeAllForUser(user.id);
+        audit.log(user.tenantId, user.id, "PASSWORD_CHANGED", null);
     }
 
     @Transactional

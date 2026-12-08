@@ -22,5 +22,7 @@ public class Tenant {
     public String timezone = "Asia/Kolkata";
     public String status = "ACTIVE";
     public int messageRetentionDays = 365;
+    /** CUSTOMER for businesses; PLATFORM for the ChatSaathi team's internal tenant. */
+    public String kind = "CUSTOMER";
     public Instant createdAt = Instant.now();
 }

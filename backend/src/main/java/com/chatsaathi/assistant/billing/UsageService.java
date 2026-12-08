@@ -1,5 +1,6 @@
 package com.chatsaathi.assistant.billing;
 
+import com.chatsaathi.assistant.tenant.TenantRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -14,10 +15,12 @@ public class UsageService {
 
     private final UsageRecordRepository usage;
     private final SubscriptionRepository subscriptions;
+    private final TenantRepository tenants;
 
-    public UsageService(UsageRecordRepository usage, SubscriptionRepository subscriptions) {
+    public UsageService(UsageRecordRepository usage, SubscriptionRepository subscriptions, TenantRepository tenants) {
         this.usage = usage;
         this.subscriptions = subscriptions;
+        this.tenants = tenants;
     }
 
     public static String currentPeriod() {
@@ -47,8 +50,9 @@ public class UsageService {
         return subscription(tenantId).filter(s -> s.isUsable(Instant.now())).map(Subscription::planEnum);
     }
 
-    /** True when the tenant has a usable subscription with AI replies left this month. */
+    /** True when the business is active and has a usable subscription with AI replies left this month. */
     public boolean canUseAi(UUID tenantId) {
-        return activePlan(tenantId).map(p -> used(tenantId, UsageRecord.AI_REPLY) < p.aiRepliesPerMonth).orElse(false);
+        boolean active = tenants.findById(tenantId).map(t -> "ACTIVE".equals(t.status)).orElse(false);
+        return active && activePlan(tenantId).map(p -> used(tenantId, UsageRecord.AI_REPLY) < p.aiRepliesPerMonth).orElse(false);
     }
 }

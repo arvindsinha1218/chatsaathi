@@ -7,4 +7,6 @@ import java.util.UUID;
 
 public interface SubscriptionRepository extends JpaRepository<Subscription, UUID> {
     Optional<Subscription> findFirstByTenantIdOrderByCreatedAtDesc(UUID tenantId);
+
+    java.util.List<Subscription> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
 }

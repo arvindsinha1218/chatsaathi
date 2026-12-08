@@ -1,6 +1,12 @@
 package com.chatsaathi.assistant.user;
 
+import com.chatsaathi.assistant.auth.AuthService;
 import com.chatsaathi.assistant.auth.AuthUser;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import com.chatsaathi.assistant.auth.CurrentUser;
 import com.chatsaathi.assistant.common.ApiException;
 import com.chatsaathi.assistant.common.ApiResponse;
@@ -23,10 +29,12 @@ public class UserController {
 
     private final AppUserRepository users;
     private final TenantRepository tenants;
+    private final AuthService authService;
 
-    public UserController(AppUserRepository users, TenantRepository tenants) {
+    public UserController(AppUserRepository users, TenantRepository tenants, AuthService authService) {
         this.users = users;
         this.tenants = tenants;
+        this.authService = authService;
     }
 
     @GetMapping("/me")
@@ -35,6 +43,15 @@ public class UserController {
         AppUser u = users.findByIdAndTenantId(auth.userId(), auth.tenantId()).orElseThrow(() -> ApiException.notFound("User"));
         Tenant t = tenants.findById(u.tenantId).orElseThrow(() -> ApiException.notFound("Business"));
         return ApiResponse.ok(toDto(u, t));
+    }
+
+    public record ChangePasswordRequest(@NotBlank String currentPassword, @NotBlank @Size(min = 8, max = 100) String newPassword) {}
+
+    /** Any signed-in user, including platform admins. Other sessions are signed out; the next refresh issues new tokens. */
+    @PutMapping("/me/password")
+    public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest req) {
+        authService.changePassword(CurrentUser.userId(), req.currentPassword(), req.newPassword());
+        return ApiResponse.ok(null);
     }
 
     @GetMapping

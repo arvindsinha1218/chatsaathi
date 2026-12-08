@@ -1,5 +1,6 @@
 package com.chatsaathi.assistant.auth;
 
+import com.chatsaathi.assistant.admin.AdminRoles;
 import com.chatsaathi.assistant.common.TenantContext;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -33,7 +34,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     var auth = new UsernamePasswordAuthenticationToken(user, null,
                             List.of(new SimpleGrantedAuthority("ROLE_" + user.role())));
                     SecurityContextHolder.getContext().setAuthentication(auth);
-                    TenantContext.set(user.tenantId());
+                    if (AdminRoles.bindsTenant(user.role(), request.getServletPath())) {
+                        TenantContext.set(user.tenantId());
+                    }
                 } catch (JwtException | IllegalArgumentException e) {
                     SecurityContextHolder.clearContext();
                 }

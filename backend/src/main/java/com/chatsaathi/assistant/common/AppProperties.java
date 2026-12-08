@@ -15,7 +15,11 @@ public record AppProperties(
         Gemini gemini,
         Storage storage,
         Cors cors,
-        Cookie cookie) {
+        Cookie cookie,
+        Admin admin) {
+
+    /** First platform admin, created at startup if it does not exist yet. */
+    public record Admin(String email, String password) {}
 
     public record Jwt(String secret, long accessTtlMinutes, long refreshTtlDays) {}
 
