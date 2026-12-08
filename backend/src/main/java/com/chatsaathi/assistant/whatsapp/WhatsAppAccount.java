@@ -12,6 +12,8 @@ import java.util.UUID;
 public class WhatsAppAccount {
     public static final String ACTIVE = "ACTIVE";
     public static final String DISCONNECTED = "DISCONNECTED";
+    public static final String MANUAL = "MANUAL";
+    public static final String EMBEDDED_SIGNUP = "EMBEDDED_SIGNUP";
 
     @Id public UUID id = UUID.randomUUID();
     public UUID tenantId;
@@ -21,5 +23,8 @@ public class WhatsAppAccount {
     /** AES-GCM encrypted. Never serialise or log. */
     public String accessTokenEncrypted;
     public String status = "PENDING";
+    public String onboardingMethod = MANUAL;
+    /** Two-step verification PIN ChatSaathi set when registering the number. AES-GCM encrypted. */
+    public String registrationPinEncrypted;
     public Instant createdAt = Instant.now();
 }

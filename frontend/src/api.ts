@@ -135,6 +135,7 @@ export type WhatsAppAccount = {
   phoneNumberId: string;
   displayPhoneNumber: string | null;
   status: string;
+  onboardingMethod: 'MANUAL' | 'EMBEDDED_SIGNUP';
   createdAt: string;
 };
 

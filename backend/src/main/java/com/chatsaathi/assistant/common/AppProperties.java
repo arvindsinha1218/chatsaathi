@@ -21,7 +21,21 @@ public record AppProperties(
 
     public record Crypto(String key) {}
 
-    public record Whatsapp(String verifyToken, String appSecret, String graphBaseUrl, String graphApiVersion) {}
+    /**
+     * appSecret is the Meta app secret: it signs webhooks and is used for the Embedded Signup code exchange.
+     * appId + embeddedSignupConfigId (a Facebook Login for Business configuration) turn on self-service signup.
+     */
+    public record Whatsapp(String verifyToken, String appSecret, String graphBaseUrl, String graphApiVersion,
+                           String appId, String embeddedSignupConfigId) {
+
+        public boolean embeddedSignupConfigured() {
+            return notBlank(appId) && notBlank(embeddedSignupConfigId) && notBlank(appSecret);
+        }
+
+        private static boolean notBlank(String s) {
+            return s != null && !s.isBlank();
+        }
+    }
 
     public record OpenAi(String apiKey, String baseUrl, String chatModel, String embeddingModel,
                          int embeddingDimensions, int retrievalTopK, int maxOutputTokens) {}

@@ -50,6 +50,9 @@ app:
     app-secret: ${WHATSAPP_APP_SECRET:}
     graph-base-url: https://graph.facebook.com
     graph-api-version: ${WHATSAPP_GRAPH_VERSION:v21.0}
+    # Self-service onboarding (Meta Embedded Signup). Leave empty to show only the manual operator form.
+    app-id: ${META_APP_ID:}
+    embedded-signup-config-id: ${META_CONFIG_ID:}
   ai:
     # openai | gemini | auto (auto = Gemini when only GEMINI_API_KEY is set, otherwise OpenAI)
     provider: ${AI_PROVIDER:auto}

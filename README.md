@@ -103,7 +103,32 @@ To receive real webhooks locally, expose port 8080 with a tunnel (for example `c
 4. In ChatSaathi → **WhatsApp**, paste the WABA ID, phone number ID and token. The token is verified against the Graph API, encrypted with AES-256-GCM and never returned to the browser.
 5. Subscribe your app to the business's WABA (`POST /{waba-id}/subscribed_apps` with their token) so their messages reach your webhook.
 
-Self-service onboarding (Embedded Signup, Option B) requires Meta Tech Provider approval, app review and business verification. Do not promise it to customers until that approval is in place.
+## Self-service WhatsApp onboarding (Embedded Signup, Option B)
+
+Businesses click **Connect with Facebook** on the WhatsApp page, log in to Meta in a popup, choose or create their business and WhatsApp account, and verify their number with an OTP. They never use the developer console. ChatSaathi then, server-side:
+
+1. exchanges the popup's one-time code for the business's access token (`GET /oauth/access_token` with the app secret),
+2. checks it can read the phone number,
+3. subscribes your app to their WhatsApp account (`POST /{waba-id}/subscribed_apps`) so messages reach the webhook,
+4. registers the number for the Cloud API (`POST /{phone-number-id}/register`) with a random two-step verification PIN, shown to the owner once and stored encrypted. Skipped when the owner ticks "I already use the WhatsApp Business app" (coexistence),
+5. stores the token encrypted and marks the number Active.
+
+The button appears automatically once these are set (otherwise only the manual form shows):
+
+| Variable | Where it comes from |
+|---|---|
+| `META_APP_ID` | Your Meta app → App settings → Basic |
+| `META_CONFIG_ID` | Facebook Login for Business → Configurations → create one using the **WhatsApp Embedded Signup** variation |
+| `WHATSAPP_APP_SECRET` | Same app's secret (it also signs webhooks) |
+
+**One-time Meta setup for ChatSaathi (not for each customer):**
+
+1. Verify your company in Meta Business Settings (business verification).
+2. In your Meta app: add **WhatsApp** and **Facebook Login for Business**, create the Embedded Signup configuration, and add your dashboard domain (e.g. `app.yourbrand.in`) to **App domains** and the JavaScript SDK's **Allowed domains**. Meta's login popup requires HTTPS on a real domain.
+3. Complete Meta's **Tech Provider** onboarding.
+4. Request advanced access for `whatsapp_business_management` and `whatsapp_business_messaging` through **App Review**. You need a privacy policy URL and a screen recording of the signup flow.
+
+Until App Review is approved, the popup only works for people with a role on your Meta app. Onboard early pilots with the manual form (step list above), which stays available under **Advanced** on the WhatsApp page. Meta changes these requirements from time to time; check the Tech Provider and Embedded Signup guides on developers.facebook.com.
 
 ## Production deployment (single droplet)
 

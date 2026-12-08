@@ -19,13 +19,14 @@ import java.util.Map;
 public class WhatsAppClient {
     private final RestClient rest;
     private final CryptoService crypto;
+    private final AppProperties.Whatsapp cfg;
 
     public WhatsAppClient(AppProperties properties, CryptoService crypto) {
         this.crypto = crypto;
+        this.cfg = properties.whatsapp();
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5_000);
         factory.setReadTimeout(15_000);
-        AppProperties.Whatsapp cfg = properties.whatsapp();
         this.rest = RestClient.builder()
                 .baseUrl(cfg.graphBaseUrl() + "/" + cfg.graphApiVersion())
                 .requestFactory(factory)
@@ -60,6 +61,46 @@ public class WhatsAppClient {
                 .retrieve()
                 .body(JsonNode.class));
         return resp == null ? null : resp.path("display_phone_number").asText(null);
+    }
+
+    // ---------- Embedded Signup ----------
+
+    /**
+     * Exchanges the one-time code from the Embedded Signup popup for the business's access token
+     * (a business integration system user token). Uses the app secret, so it only ever runs server-side.
+     */
+    public String exchangeCodeForToken(String code) throws WhatsAppSendException {
+        JsonNode resp = call(() -> rest.get()
+                .uri(b -> b.path("/oauth/access_token")
+                        .queryParam("client_id", cfg.appId())
+                        .queryParam("client_secret", cfg.appSecret())
+                        .queryParam("code", code)
+                        .build())
+                .retrieve()
+                .body(JsonNode.class));
+        String token = resp == null ? "" : resp.path("access_token").asText("");
+        if (token.isEmpty()) throw new WhatsAppSendException("Meta returned no access token", false);
+        return token;
+    }
+
+    /** Subscribes this app to the business's WhatsApp account so its messages reach our webhook. */
+    public void subscribeApp(String wabaId, String plainAccessToken) throws WhatsAppSendException {
+        call(() -> rest.post()
+                .uri("/{wabaId}/subscribed_apps", wabaId)
+                .header("Authorization", "Bearer " + plainAccessToken)
+                .retrieve()
+                .body(JsonNode.class));
+    }
+
+    /** Registers the phone number for the Cloud API, setting its two-step verification PIN. */
+    public void registerPhoneNumber(String phoneNumberId, String plainAccessToken, String pin) throws WhatsAppSendException {
+        call(() -> rest.post()
+                .uri("/{phoneNumberId}/register", phoneNumberId)
+                .header("Authorization", "Bearer " + plainAccessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("messaging_product", "whatsapp", "pin", pin))
+                .retrieve()
+                .body(JsonNode.class));
     }
 
     public List<Map<String, Object>> listTemplates(WhatsAppAccount account) throws WhatsAppSendException {
