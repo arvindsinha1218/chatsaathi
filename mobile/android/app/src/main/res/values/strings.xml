@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">ChatSaathi</string>
+    <string name="notification_channel_name">Messages and leads</string>
+    <string name="notification_channel_description">New leads, handovers and customer messages waiting for your team</string>
+</resources>

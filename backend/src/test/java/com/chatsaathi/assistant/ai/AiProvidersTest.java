@@ -22,7 +22,7 @@ class AiProvidersTest {
         return new AppProperties(null, null, null, null, new AppProperties.Ai("auto"),
                 new AppProperties.OpenAi(openAiKey, "https://api.openai.com/v1", "gpt-4o-mini", "text-embedding-3-small", 1536, 5, 500),
                 new AppProperties.Gemini(geminiKey, "https://generativelanguage.googleapis.com/v1beta", geminiModel, "gemini-embedding-001", 1536, 1024, thinking),
-                null, null, null, null);
+                null, null, null, null, null);
     }
 
     @Test

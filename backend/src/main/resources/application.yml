@@ -81,6 +81,12 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174}
   cookie:
     secure: ${COOKIE_SECURE:false}
+  push:
+    # Mobile push notifications through Firebase Cloud Messaging (Android, and iOS via APNs).
+    enabled: ${PUSH_ENABLED:true}
+    # Firebase service-account key: file path, the JSON itself, or base64 of the JSON.
+    # Firebase console > Project settings > Service accounts > Generate new private key.
+    fcm-credentials: ${FCM_CREDENTIALS:}
   admin:
     # First platform admin, created on startup when both are set and the email is not yet registered.
     # Password: at least 12 characters. Change it after first login, then you may remove it from the env.

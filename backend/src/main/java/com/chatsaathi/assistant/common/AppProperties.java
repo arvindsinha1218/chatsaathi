@@ -16,7 +16,14 @@ public record AppProperties(
         Storage storage,
         Cors cors,
         Cookie cookie,
-        Admin admin) {
+        Admin admin,
+        Push push) {
+
+    /**
+     * Mobile push via Firebase Cloud Messaging. fcmCredentials: a Firebase service-account key, given as a file
+     * path, the JSON itself, or base64 of the JSON. Push is off when it is empty.
+     */
+    public record Push(boolean enabled, String fcmCredentials) {}
 
     /** First platform admin, created at startup if it does not exist yet. */
     public record Admin(String email, String password) {}

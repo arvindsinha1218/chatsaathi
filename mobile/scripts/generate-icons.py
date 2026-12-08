@@ -1,5 +1,7 @@
 """Draws ChatSaathi app icons and splash image from the logo geometry used in the web apps (Logo.tsx).
-# Usage (from mobile/): python scripts/generate-icons.py assets   -> rewrites assets/*.png and writes icon-preview.png (git-ignored)
+# Usage (from mobile/): python scripts/generate-icons.py assets android/app/src/main/res
+#   -> rewrites assets/*.png, the Android launcher icons, notification icon and splash drawables,
+#      and writes icon-preview.png (git-ignored)
 
 Logo (40x40 viewBox): green gradient tile (#189d72 -> #0b634b), white speech bubble with a tail,
 three dots inside (green, green, saffron).
@@ -103,6 +105,11 @@ mono = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
 draw_glyph(mono, 512, glyph_centre_y(1024, 500), 500, holes=True)
 mono.save(OUT / 'android-icon-monochrome.png')
 
+# 3b) Android notification (status bar) icon: 96x96 white silhouette on transparent, glyph filling the canvas.
+note = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
+draw_glyph(note, 512, glyph_centre_y(1024, 860), 860, holes=True)
+note.resize((96, 96), Image.LANCZOS).save(OUT / 'notification-icon.png')
+
 # 4) Splash image: the rounded logo tile with a soft glow, on a transparent background.
 splash = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
 glow = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
@@ -139,3 +146,53 @@ splash_bg.alpha_composite(sp, (30, 120))
 sheet.paste(splash_bg.convert('RGB'), (1140, 20))
 sheet.save(OUT.parent / "icon-preview.png")  # review only; not used by the app
 print('wrote', ', '.join(p.name for p in sorted(OUT.glob('*.png'))))
+
+# 6) Android resources (bare React Native project).
+if len(sys.argv) > 2:
+    RES = Path(sys.argv[2])
+    DENSITIES = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
+
+    def save(img, folder, name, px):
+        d = RES / folder
+        d.mkdir(parents=True, exist_ok=True)
+        for old in d.glob(Path(name).stem + '.*'):
+            old.unlink()
+        img.resize((px, px), Image.LANCZOS).save(d / name)
+
+    circle_mask = Image.new('L', (1024 * SS, 1024 * SS), 0)
+    ImageDraw.Draw(circle_mask).ellipse([0, 0, 1024 * SS - 1, 1024 * SS - 1], fill=255)
+    circle_mask = circle_mask.resize((1024, 1024), Image.LANCZOS)
+    legacy = tile(1024, radius_ratio=0.22)
+    draw_glyph(legacy, 512, glyph_centre_y(1024, 600), 600)
+    rnd = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
+    rnd.paste(icon.convert('RGBA'), (0, 0), circle_mask)
+    bg = gradient(1024).convert('RGBA')
+    for dname, k in DENSITIES.items():
+        # Launcher icons: 48dp legacy/round, 108dp adaptive layers.
+        save(legacy, f'mipmap-{dname}', 'ic_launcher.png', round(48 * k))
+        save(rnd, f'mipmap-{dname}', 'ic_launcher_round.png', round(48 * k))
+        save(fg, f'mipmap-{dname}', 'ic_launcher_foreground.png', round(108 * k))
+        save(bg, f'mipmap-{dname}', 'ic_launcher_background.png', round(108 * k))
+        save(mono, f'mipmap-{dname}', 'ic_launcher_monochrome.png', round(108 * k))
+        # Status-bar notification icon: 24dp white silhouette.
+        save(note, f'drawable-{dname}', 'ic_notification.png', round(24 * k))
+    adaptive = '''<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
+</adaptive-icon>
+'''
+    (RES / 'mipmap-anydpi-v26').mkdir(parents=True, exist_ok=True)
+    for name in ('ic_launcher.xml', 'ic_launcher_round.xml'):
+        (RES / 'mipmap-anydpi-v26' / name).write_text(adaptive, encoding='utf-8')
+
+    # Launch screen logo (pre-Android 12) and Android 12+ splash icon (logo inside the 2/3 safe circle).
+    logo = tile(640)
+    draw_glyph(logo, 320, glyph_centre_y(640, 372), 372)
+    (RES / 'drawable-xxxhdpi').mkdir(parents=True, exist_ok=True)
+    logo.save(RES / 'drawable-xxxhdpi' / 'splash_logo.png')
+    a12 = Image.new('RGBA', (1152, 1152), (0, 0, 0, 0))  # 288dp at xxxhdpi
+    a12.alpha_composite(logo.resize((560, 560), Image.LANCZOS), (296, 296))
+    a12.save(RES / 'drawable-xxxhdpi' / 'splash_icon.png')
+    print('wrote Android resources to', RES)

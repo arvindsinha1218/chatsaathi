@@ -1,18 +1,8 @@
-import { Platform } from 'react-native';
+import { API_URL } from '../config';
 import { clearRefreshToken, readRefreshToken, saveRefreshToken } from './storage';
 
-/**
- * API base. Set EXPO_PUBLIC_API_URL for real devices and production (e.g. https://api.yourbrand.in).
- * Defaults: Android emulator reaches the host as 10.0.2.2; iOS simulator uses localhost; web uses same origin.
- */
-function apiBase(): string {
-  const configured = process.env.EXPO_PUBLIC_API_URL;
-  if (configured) return configured.replace(/\/+$/, '') + '/api/v1';
-  if (Platform.OS === 'web') return '/api/v1';
-  return (Platform.OS === 'android' ? 'http://10.0.2.2:18080' : 'http://localhost:18080') + '/api/v1';
-}
-
-export const API_BASE = apiBase();
+/** API base, from src/config.ts. */
+export const API_BASE = API_URL.replace(/\/+$/, '') + '/api/v1';
 
 let accessToken: string | null = null;
 let refreshing: Promise<AuthResponse | null> | null = null;

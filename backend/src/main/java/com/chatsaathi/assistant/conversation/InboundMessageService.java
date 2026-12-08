@@ -6,6 +6,7 @@ import com.chatsaathi.assistant.billing.UsageRecord;
 import com.chatsaathi.assistant.billing.UsageService;
 import com.chatsaathi.assistant.leads.Lead;
 import com.chatsaathi.assistant.leads.LeadRepository;
+import com.chatsaathi.assistant.push.PushService;
 import com.chatsaathi.assistant.tenant.AiSettings;
 import com.chatsaathi.assistant.tenant.AiSettingsRepository;
 import com.chatsaathi.assistant.whatsapp.WhatsAppAccount;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -39,10 +41,12 @@ public class InboundMessageService {
     private final AiReplyService ai;
     private final OutboundMessageService outbound;
     private final UsageService usage;
+    private final PushService push;
 
     public InboundMessageService(ContactRepository contacts, ConversationRepository conversations,
                                  MessageRepository messages, LeadRepository leads, AiSettingsRepository aiSettings,
-                                 AiReplyService ai, OutboundMessageService outbound, UsageService usage) {
+                                 AiReplyService ai, OutboundMessageService outbound, UsageService usage,
+                                 PushService push) {
         this.contacts = contacts;
         this.conversations = conversations;
         this.messages = messages;
@@ -51,6 +55,7 @@ public class InboundMessageService {
         this.ai = ai;
         this.outbound = outbound;
         this.usage = usage;
+        this.push = push;
     }
 
     public void handle(WhatsAppAccount account, JsonNode msg, String profileName) {
@@ -114,15 +119,24 @@ public class InboundMessageService {
             contacts.save(contact);
         }
 
-        if (!conv.aiShouldReply()) return;              // a human owns this conversation
-        if (!isTextual(type)) return;                   // media is left for a human in the inbox
+        if (!conv.aiShouldReply()) {                    // a human owns this conversation
+            notifyMessage(conv, contact, text);
+            return;
+        }
+        if (!isTextual(type)) {                         // media is left for a human in the inbox
+            notifyMessage(conv, contact, text);
+            return;
+        }
 
         AiSettings settings = aiSettings.findByTenantId(tenantId).orElseGet(AiSettings::new);
-        if (!settings.aiEnabled) return;
+        if (!settings.aiEnabled) {
+            notifyMessage(conv, contact, text);
+            return;
+        }
 
         if (!usage.canUseAi(tenantId)) {
             log.info("Tenant {} has no AI allowance left or no active subscription; handing over", tenantId);
-            handover(conv, contact, account, settings);
+            handover(conv, contact, account, settings, text);
             return;
         }
 
@@ -131,7 +145,7 @@ public class InboundMessageService {
             result = ai.generateReply(tenantId, conv.id, in.id, text, settings);
         } catch (Exception e) {
             log.error("AI reply failed for conversation {}", conv.id, e);
-            handover(conv, contact, account, settings);
+            handover(conv, contact, account, settings, text);
             return;
         }
         usage.record(tenantId, UsageRecord.AI_REPLY, 1);
@@ -139,23 +153,39 @@ public class InboundMessageService {
         captureLead(tenantId, contact, text, result);
 
         if (result.needsHuman(settings.confidenceThreshold)) {
-            handover(conv, contact, account, settings);
+            handover(conv, contact, account, settings, text);
         } else {
             outbound.sendText(conv, contact, account, result.reply(), Message.AI);
         }
     }
 
-    private void handover(Conversation conv, Contact contact, WhatsAppAccount account, AiSettings settings) {
+    private void handover(Conversation conv, Contact contact, WhatsAppAccount account, AiSettings settings, String text) {
         conv.status = Conversation.HUMAN_HANDOVER;
         conv.aiEnabled = false;
         conversations.save(conv);
         outbound.sendText(conv, contact, account, settings.effectiveHandoverMessage(), Message.SYSTEM);
+        push.notifyTenant(conv.tenantId, new PushService.Notification(
+                "Needs your team: " + displayName(contact), text,
+                Map.of("type", "conversation", "conversationId", conv.id.toString()), conv.id.toString()));
+    }
+
+    /** A customer wrote and nobody automated will answer: tell the team's phones. */
+    private void notifyMessage(Conversation conv, Contact contact, String text) {
+        push.notifyTenant(conv.tenantId, new PushService.Notification(
+                "New message from " + displayName(contact), text,
+                Map.of("type", "conversation", "conversationId", conv.id.toString()), conv.id.toString()));
+    }
+
+    static String displayName(Contact c) {
+        if (c.name != null && !c.name.isBlank()) return c.name.strip();
+        return "+" + c.phoneNumber;
     }
 
     private void captureLead(UUID tenantId, Contact contact, String text, AiResult r) {
         if (!r.isLead()) return;
         Lead lead = leads.findFirstByTenantIdAndContactIdOrderByCreatedAtDesc(tenantId, contact.id).orElse(null);
-        if (lead == null) {
+        boolean isNew = lead == null;
+        if (isNew) {
             lead = new Lead();
             lead.tenantId = tenantId;
             lead.contactId = contact.id;
@@ -168,6 +198,11 @@ public class InboundMessageService {
         if (lead.name == null) lead.name = r.leadName() != null ? r.leadName() : contact.name;
         lead.updatedAt = Instant.now();
         leads.save(lead);
+        if (isNew) {
+            String who = lead.name != null && !lead.name.isBlank() ? lead.name.strip() : displayName(contact);
+            push.notifyTenant(tenantId, new PushService.Notification("New lead: " + who, lead.enquiry,
+                    Map.of("type", "lead", "leadId", String.valueOf(lead.id)), "lead-" + lead.id));
+        }
     }
 
     private static boolean isTextual(String type) {

@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, radius, statusStyle } from '@/lib/theme';
-import { initials } from '@/lib/format';
+import { Ionicons } from '@react-native-vector-icons/ionicons/static';
+import { colors, radius, statusStyle } from '../lib/theme';
+import { initials } from '../lib/format';
+
+export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.card, style]}>{children}</View>;
@@ -14,7 +16,7 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
   variant?: 'primary' | 'secondary' | 'danger';
   loading?: boolean;
   disabled?: boolean;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: IconName;
   style?: StyleProp<ViewStyle>;
 }) {
   const fg = variant === 'primary' ? '#fff' : variant === 'danger' ? colors.danger : colors.ink;
@@ -73,7 +75,7 @@ export function ErrorNote({ message }: { message: string | null }) {
   );
 }
 
-export function Empty({ icon, title, text }: { icon: keyof typeof Ionicons.glyphMap; title: string; text: string }) {
+export function Empty({ icon, title, text }: { icon: IconName; title: string; text: string }) {
   return (
     <View style={styles.empty}>
       <View style={styles.emptyIcon}><Ionicons name={icon} size={26} color={colors.brand} /></View>

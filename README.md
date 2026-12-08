@@ -150,7 +150,7 @@ DNS: `A @`, `A app`, `A api` → droplet IP. Firewall: allow only 22, 80 and 443
 
 ## Mobile app (Android + iOS)
 
-`mobile/` is a React Native app (Expo SDK 58, Expo Router) for business owners and their team: home dashboard, inbox with replies and take-over, leads with call and WhatsApp buttons, the assistant test console, and account settings. It signs in through `/api/v1/auth/mobile/*`, which returns the refresh token in the body so the app can keep it in the phone's secure storage. See `mobile/README.md` for running it on a phone or emulator and publishing to the stores.
+`mobile/` is a plain React Native app (React Native CLI 0.88, no Expo; Android and iOS projects included) for business owners and their team: home dashboard, inbox with replies and take-over, leads with call and WhatsApp buttons, the assistant test console, and account settings. It signs in through `/api/v1/auth/mobile/*`, which returns the refresh token in the body so the app can keep it in the phone's secure storage. Push notifications (new leads, handovers, and customer messages the AI won't answer) go through Firebase Cloud Messaging; phones register at `/api/v1/devices/push`. See `mobile/README.md` for running it on an Android phone over USB, building an APK, and Firebase setup.
 
 | App | Folder | Users |
 |---|---|---|
@@ -197,6 +197,8 @@ Run the admin panel on its own with `cd admin-web; npm install; npm run dev` (ht
 | `OPENAI_API_KEY`, `OPENAI_CHAT_MODEL`, `OPENAI_EMBEDDING_MODEL` | OpenAI key and models |
 | `EMBEDDING_DIMENSIONS` | must match the embedding model; also sizes the `vector(n)` column at first migration |
 | `PUBLIC_BASE_URL`, `CORS_ALLOWED_ORIGINS`, `COOKIE_SECURE` | public URLs and cookie security |
+| `PUSH_ENABLED` | mobile push notifications (default `true`) |
+| `FCM_CREDENTIALS` | Firebase service-account key (JSON, base64 of it, or a file path); push is off when empty |
 
 **Switching AI provider:** embeddings from Gemini and OpenAI are not comparable. After changing `AI_PROVIDER` or the embedding model, click **Reindex all** on the Knowledge Base page. Reindex rebuilds embeddings from the sections already saved, so files do not need to be uploaded again.
 
@@ -216,6 +218,7 @@ Base path `/api/v1`. Responses use the shape `{ "success": true, "data": … }` 
 - **Leads:** `GET /leads`, `POST /leads`, `PUT /leads/{id}`, `GET /leads/export`
 - **Billing:** `GET /billing/plans`, `GET /billing/subscription`, `POST /billing/checkout` (501 for now), `POST /billing/webhook` (501 for now), `GET /usage/summary`
 - **Analytics:** `GET /analytics/summary`
+- **Mobile:** `POST /auth/mobile/login`, `POST /auth/mobile/refresh`, `POST /auth/mobile/logout`, `POST /devices/push`, `POST /devices/push/remove`
 
 ## MVP acceptance checklist
 

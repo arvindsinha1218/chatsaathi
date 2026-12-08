@@ -1,77 +1,130 @@
-# ChatSaathi mobile app (Android + iOS)
+# ChatSaathi mobile app (React Native, no Expo)
 
-React Native app built with **Expo SDK 58** and **Expo Router**, for business owners and their team. It uses the same API as the web apps.
+A plain React Native app (React Native CLI 0.88, `android/` and `ios/` projects included) for business owners and their team:
 
-| Tab | What it does |
+- **Home:** today's numbers and recent chats.
+- **Inbox:** read conversations, reply, take over from the AI or hand back.
+- **Leads:** change stage, call or WhatsApp the customer.
+- **Assistant:** ask the AI a question and see the answer and sources.
+- **Account:** notifications on/off, change password, log out.
+
+It uses the same API as the web apps.
+
+| Piece | Library |
 |---|---|
-| Home | Today's messages, new leads, share handled by AI, chats waiting for the team, AI usage, recent conversations |
-| Inbox | All conversations with search and filters (All / Needs team / AI / Closed); refreshes every 10 s while open |
-| Conversation | WhatsApp-style chat with delivery ticks; reply; **Take over** / **Hand to AI**; close / reopen; 24-hour window notice |
-| Leads | Stage filter with counts, change stage, **Call** and **WhatsApp** buttons |
-| Assistant | Ask what a customer would ask and see the AI's answer, confidence and whether it would hand over |
-| Account | Profile, change password, log out |
+| Navigation | React Navigation (native stack + bottom tabs) |
+| Secure storage | react-native-keychain (Android Keystore / iOS Keychain) |
+| Push notifications | Firebase Cloud Messaging (`@react-native-firebase/messaging`) |
+| Icons | `@react-native-vector-icons/ionicons` |
 
-Knowledge uploads, AI settings, WhatsApp connection and billing stay in the web app.
+## What you need
 
-## Run it
+- Node.js 22.11 or newer
+- JDK 17 (`JAVA_HOME` pointing at it)
+- Android Studio with the Android SDK (`ANDROID_HOME` set)
+- An Android phone with **USB debugging** on (Settings → About phone → tap *Build number* 7 times → Developer options → USB debugging), or an emulator
 
-Needs Node 20+. Install once:
+## Run on your Android phone (development)
+
+1. Start the ChatSaathi backend from the repo root: `scripts\dev-up.ps1`.
+2. Connect the phone by USB and accept the "Allow USB debugging" prompt. `adb devices` should list it.
+3. From `mobile/`:
+   ```powershell
+   npm install
+   powershell -ExecutionPolicy Bypass -File scripts\android-dev.ps1
+   ```
+   The script runs `adb reverse` for ports 18080 (API) and 8081 (Metro), starts Metro and installs the debug app. Code changes reload on the phone instantly.
+4. Log in with a business account (for example the demo account in `.dev-login.txt`). Platform admin accounts cannot use the mobile app.
+
+`adb reverse` makes `http://localhost:18080` on the phone reach the API on your PC, so no IP address setup is needed. Run it again whenever you reconnect the phone.
+
+## Build an APK to install without Metro
 
 ```powershell
-cd mobile
-npm install
+cd android
+.\gradlew.bat assembleRelease
 ```
 
-Start the ChatSaathi backend (`scripts\dev-up.ps1` from the repo root), then:
+The APK is at `android/app/build/outputs/apk/release/app-release.apk`. Install it with `adb install -r app\build\outputs\apk\release\app-release.apk`, or copy it to the phone and open it (allow "Install unknown apps" when asked).
+
+The release build talks to the API set in [src/config.ts](src/config.ts):
+
+- **Default** (`http://localhost:18080`): works while the phone is connected by USB with `adb reverse tcp:18080 tcp:18080` active.
+- **Real deployment:** set `API_URL` to your HTTPS API (for example `https://api.yourbrand.in`) before building. Plain `http://` is allowed only for localhost and the emulator (`android/app/src/main/res/xml/network_security_config.xml`).
+
+### Signing for the Play Store
+
+Without a keystore, release builds are signed with the debug key: fine for sideloading, not for the Play Store. To use your own key:
+
+1. Create a keystore once and keep it safe (losing it means you cannot update the app):
+   ```powershell
+   keytool -genkeypair -v -keystore android/app/chatsaathi-release.keystore -alias chatsaathi -keyalg RSA -keysize 2048 -validity 10000
+   ```
+2. Create `android/keystore.properties` (git-ignored):
+   ```
+   storeFile=chatsaathi-release.keystore
+   storePassword=...
+   keyAlias=chatsaathi
+   keyPassword=...
+   ```
+3. Build the Play Store bundle: `.\gradlew.bat bundleRelease` (output in `android/app/build/outputs/bundle/release/`).
+
+## Push notifications
+
+The team's phones are notified when:
+
+- a customer messages and the AI will not answer (a person has taken over, AI is off, or it is a photo, voice note or document),
+- the AI hands a conversation over to the team,
+- a new lead is captured.
+
+Tapping a notification opens that conversation (or the Leads tab). While the app is open, a banner appears at the top instead. Each person can switch notifications off under **Account → Notifications**. Logging out removes the phone.
+
+How it works: after sign-in the app asks for notification permission (Android 13+), gets its FCM token and registers it with `POST /api/v1/devices/push`. The backend sends through the FCM HTTP v1 API. Tokens FCM reports as unregistered are switched off automatically.
+
+### One-time Firebase setup
+
+1. Create a project at [console.firebase.google.com](https://console.firebase.google.com) (free).
+2. **App side:**
+   1. Add an Android app with package name `in.chatsaathi.app`.
+   2. Download `google-services.json` into `mobile/android/app/` (git-ignored).
+   3. Rebuild the app.
+
+   Without this file the app still builds and runs; Account → Notifications explains that push is not set up.
+3. **Server side:**
+   1. Go to Project settings → Service accounts → **Generate new private key**.
+   2. Set `FCM_CREDENTIALS` in `.env.dev` (or `.env` in production) to one of:
+      - the JSON on one line,
+      - base64 of the JSON,
+      - the key file's path inside the backend container.
+   3. Restart the backend. The log shows `Push notifications: Firebase project <id>`.
+4. **iOS (later, needs a Mac):**
+   1. Add an iOS app in Firebase with bundle ID `in.chatsaathi.app` and put `GoogleService-Info.plist` in `ios/ChatSaathi/`.
+   2. Upload an APNs key in Firebase (Project settings → Cloud Messaging).
+   3. Run `cd ios && pod install`.
+
+Launcher icons, the status-bar notification icon (`ic_notification`) and splash images are generated by:
 
 ```powershell
-npx expo start
+python scripts/generate-icons.py assets android/app/src/main/res
 ```
-
-| Where | How | API address used |
-|---|---|---|
-| Your phone (Expo Go) | Install **Expo Go** from the Play Store / App Store, scan the QR code | Set `EXPO_PUBLIC_API_URL` (see below) |
-| Android emulator | Press `a` | `http://10.0.2.2:18080` (automatic) |
-| iOS simulator (Mac only) | Press `i` | `http://localhost:18080` (automatic) |
-| Web browser (quick look) | Press `w` | same origin; needs the API proxied |
-
-**Testing on a real phone:** the phone must reach the API. Either expose your local API over HTTPS with a tunnel (e.g. `cloudflared tunnel --url http://localhost:18080`), or use your deployed API. Put the address in `mobile/.env` (git-ignored, copy from `.env.example`) and restart Expo:
-
-```
-EXPO_PUBLIC_API_URL=https://api.yourbrand.in
-```
-
-Log in with a business account (for example the demo account in `.dev-login.txt`). Platform admin accounts cannot use the mobile app.
 
 ## How sign-in works
 
-The app calls `POST /api/v1/auth/mobile/login`. The short-lived access token stays in memory; the refresh token is saved in the device's secure storage (iOS Keychain / Android Keystore via `expo-secure-store`) and rotated on every refresh through `/auth/mobile/refresh`. Logging out revokes it with `/auth/mobile/logout`. Changing the password signs out every other device.
+The app calls `POST /api/v1/auth/mobile/login`. The short-lived access token stays in memory. The refresh token is saved in the Android Keystore / iOS Keychain and rotated on every refresh through `/auth/mobile/refresh`. Logging out revokes it with `/auth/mobile/logout`. Changing the password signs out every other device.
 
 ## Checks
 
 ```powershell
-npm run typecheck
-npm run export:android
-npm run export:web
+npx tsc --noEmit
+cd android; .\gradlew.bat assembleDebug
 ```
 
-`export:*` builds the JavaScript bundle exactly as a release build would, without needing a device.
+## Project layout
 
-## Publish to the Play Store and App Store
-
-Builds are made in the cloud with Expo Application Services, so no Android Studio or Xcode is needed:
-
-```powershell
-npx eas-cli@latest login
-npx eas-cli@latest build:configure
-npx eas-cli@latest build --platform android
-npx eas-cli@latest build --platform ios
-npx eas-cli@latest submit --platform android
-```
-
-You need a Google Play developer account (one-time fee) and an Apple Developer Program membership (yearly fee). App IDs are set in `app.json`: `in.chatsaathi.app` for both stores; change them to your own domain before the first store build. Set `EXPO_PUBLIC_API_URL` to your HTTPS API for production builds.
-
-## Next steps
-
-- **Push notifications** when a conversation needs the team (`expo-notifications`, plus a backend job that sends to Expo's push service).
-- App icon and splash screen with the ChatSaathi logo (`assets/`).
+| Path | Contents |
+|---|---|
+| `App.tsx` | navigation, sign-in gate, notification taps |
+| `src/screens/` | one file per screen |
+| `src/lib/` | API client, auth, storage, push, theme, formatting |
+| `src/config.ts` | API address |
+| `android/`, `ios/` | native projects (edit these directly; there is no prebuild step) |

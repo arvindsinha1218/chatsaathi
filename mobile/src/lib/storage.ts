@@ -1,29 +1,28 @@
-import { Platform } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
+import * as Keychain from 'react-native-keychain';
 
-// The refresh token lives in the Keychain (iOS) or Keystore-backed storage (Android).
-// expo-secure-store has no web support, so the web preview falls back to localStorage.
-const KEY = 'chatsaathi.refreshToken';
+// Everything is kept in the Android Keystore / iOS Keychain via react-native-keychain,
+// one "service" per value.
+const SERVICE = 'in.chatsaathi.app.';
 
-export async function saveRefreshToken(token: string) {
-  if (Platform.OS === 'web') {
-    try { localStorage.setItem(KEY, token); } catch { /* storage unavailable */ }
-    return;
-  }
-  await SecureStore.setItemAsync(KEY, token);
+async function save(key: string, value: string | null) {
+  const service = SERVICE + key;
+  if (value == null) await Keychain.resetGenericPassword({ service });
+  else await Keychain.setGenericPassword(key, value, { service });
 }
 
-export async function readRefreshToken(): Promise<string | null> {
-  if (Platform.OS === 'web') {
-    try { return localStorage.getItem(KEY); } catch { return null; }
+async function read(key: string): Promise<string | null> {
+  try {
+    const r = await Keychain.getGenericPassword({ service: SERVICE + key });
+    return r ? r.password : null;
+  } catch {
+    return null;
   }
-  return SecureStore.getItemAsync(KEY);
 }
 
-export async function clearRefreshToken() {
-  if (Platform.OS === 'web') {
-    try { localStorage.removeItem(KEY); } catch { /* storage unavailable */ }
-    return;
-  }
-  await SecureStore.deleteItemAsync(KEY);
-}
+export const saveRefreshToken = (token: string) => save('refreshToken', token);
+export const readRefreshToken = () => read('refreshToken');
+export const clearRefreshToken = () => save('refreshToken', null);
+
+// Small non-secret preferences (the push token and whether notifications are on).
+export const savePref = (key: string, value: string | null) => save('pref.' + key, value);
+export const readPref = (key: string) => read('pref.' + key);

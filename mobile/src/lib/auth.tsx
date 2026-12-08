@@ -1,5 +1,6 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as api from './api';
+import { unregisterPush } from './push';
 
 type AuthState = {
   user: api.User | null;
@@ -25,6 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await unregisterPush(); // while the session is still valid
     await api.signOut();
     setUser(null);
   }, []);
