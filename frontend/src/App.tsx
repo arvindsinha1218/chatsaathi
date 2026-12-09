@@ -12,6 +12,7 @@ import Knowledge from './pages/Knowledge';
 import Settings from './pages/Settings';
 import WhatsApp from './pages/WhatsApp';
 import Billing from './pages/Billing';
+import Referrals from './pages/Referrals';
 import Account from './pages/Account';
 
 export default function App() {
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="/whatsapp" element={<WhatsApp />} />
         <Route path="/billing" element={<Billing />} />
         <Route path="/account" element={<Account />} />
+        <Route path="/referrals" element={<Referrals />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

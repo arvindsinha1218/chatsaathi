@@ -101,10 +101,6 @@ export default function Account() {
         {pushStatus && PUSH_NOTE[pushStatus] && <Text style={{ fontSize: 12, color: colors.inkMuted }}>{PUSH_NOTE[pushStatus]}</Text>}
       </Card>
 
-      <Card style={{ gap: 6 }}>
-        <Text style={{ fontSize: 16, fontWeight: '700', color: colors.ink }}>Business settings</Text>
-        <Text style={styles.muted}>Knowledge base uploads, AI settings, WhatsApp connection and billing are managed in the ChatSaathi web app.</Text>
-      </Card>
 
       <Button title="Log out" icon="log-out-outline" onPress={confirmSignOut} variant="danger" />
       <Text style={{ textAlign: 'center', fontSize: 12, color: colors.inkMuted }}>ChatSaathi {version}</Text>

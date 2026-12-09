@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { Ionicons } from '@react-native-vector-icons/ionicons/static';
 import { colors, radius, statusStyle } from '../lib/theme';
 import { initials } from '../lib/format';
@@ -95,7 +95,68 @@ export function Chip({ label, active, onPress, count }: { label: string; active:
   );
 }
 
+export function SuccessNote({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <View style={styles.success}>
+      <Ionicons name="checkmark-circle" size={18} color={colors.brand} />
+      <Text style={styles.successText}>{message}</Text>
+    </View>
+  );
+}
+
+/** Label + text input + optional hint. */
+export function Field({ label, hint, style, ...input }: TextInputProps & { label: string; hint?: string }) {
+  return (
+    <View>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput
+        placeholderTextColor="#9aa9a4"
+        {...input}
+        style={[styles.input, input.multiline && { minHeight: 88, textAlignVertical: 'top' }, input.editable === false && { backgroundColor: colors.canvas, color: colors.inkMuted }, style]}
+      />
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export function SectionTitle({ title, text }: { title: string; text?: string }) {
+  return (
+    <View style={{ marginBottom: 4 }}>
+      <Text style={{ fontSize: 16, fontWeight: '700', color: colors.ink }}>{title}</Text>
+      {text ? <Text style={[styles.muted, { marginTop: 2, fontSize: 13 }]}>{text}</Text> : null}
+    </View>
+  );
+}
+
+/** Tappable list row with an icon, used on the More menu. */
+export function MenuRow({ icon, title, subtitle, onPress, tint = colors.brand, right }: {
+  icon: IconName; title: string; subtitle?: string; onPress: () => void; tint?: string; right?: ReactNode;
+}) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button"
+      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 16 }, pressed && { backgroundColor: colors.canvas }]}>
+      <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icon} size={20} color={tint} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 15, fontWeight: '600', color: colors.ink }}>{title}</Text>
+        {subtitle ? <Text style={{ fontSize: 13, color: colors.inkMuted, marginTop: 1 }} numberOfLines={1}>{subtitle}</Text> : null}
+      </View>
+      {right}
+      <Ionicons name="chevron-forward" size={18} color="#a3b3ad" />
+    </Pressable>
+  );
+}
+
+export function Loading() {
+  return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 }}><ActivityIndicator color={colors.brand} size="large" /></View>;
+}
+
 export const styles = StyleSheet.create({
+  success: { flexDirection: 'row', gap: 8, backgroundColor: colors.brandSoft, borderColor: colors.brandBorder, borderWidth: 1, borderRadius: radius.md, padding: 12, marginBottom: 12 },
+  successText: { color: colors.brandDark, flex: 1, fontSize: 14 },
+  hint: { marginTop: 5, fontSize: 12, color: colors.inkMuted },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: 16 },
   button: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, paddingHorizontal: 16, paddingVertical: 12 },
   buttonText: { fontSize: 15, fontWeight: '600' },

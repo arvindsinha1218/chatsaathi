@@ -169,6 +169,7 @@ public class WhatsAppController {
         audit.log(tenantId, CurrentUser.userId(), "WHATSAPP_CONNECTED",
                 "method=EMBEDDED_SIGNUP phone_number_id=" + phoneNumberId + (req.coexistence() ? " coexistence=true" : "")
                         + (warnings.isEmpty() ? "" : " registration=failed"));
+        onboarding.afterConnected(tenantId);
         return ApiResponse.ok(new EmbeddedSignupResponse(toDto(account), pin, warnings));
     }
 

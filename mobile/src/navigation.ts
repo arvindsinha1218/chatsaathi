@@ -5,14 +5,21 @@ export type TabParams = {
   Home: undefined;
   Inbox: undefined;
   Leads: undefined;
-  Assistant: undefined;
-  Account: undefined;
+  Knowledge: undefined;
+  More: undefined;
 };
 
 export type RootParams = {
   Tabs: NavigatorScreenParams<TabParams> | undefined;
   Conversation: { id: string };
+  Assistant: undefined;
+  Settings: undefined;
+  WhatsApp: undefined;
+  Billing: undefined;
+  Account: undefined;
+  Referrals: undefined;
   Login: undefined;
+  SignUp: undefined;
 };
 
 export type AppNavigation = NativeStackNavigationProp<RootParams>;

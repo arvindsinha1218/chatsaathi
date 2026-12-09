@@ -163,3 +163,12 @@ export const timeAgo = (iso: string | null) => {
   if (s < 7 * 86400) return `${Math.floor(s / 86400)}d ago`;
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 };
+
+export type ReferredBusiness = { businessName: string; status: 'SIGNED_UP' | 'REWARDED' | 'LIMIT_REACHED'; joinedAt: string; qualifiedAt: string | null; rewardDays: number };
+export type ReferralSummary = {
+  code: string; rewardDays: number; maxRewards: number; successful: number; pending: number; daysEarned: number;
+  limitReached: boolean; referrals: ReferredBusiness[];
+};
+
+/** The link a business shares: opens sign-up with its referral code filled in. */
+export const referralLink = (code: string) => `${window.location.origin}/register?ref=${encodeURIComponent(code)}`;

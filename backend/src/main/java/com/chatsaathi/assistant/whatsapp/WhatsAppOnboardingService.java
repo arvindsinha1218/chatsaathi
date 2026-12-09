@@ -5,6 +5,7 @@ import com.chatsaathi.assistant.billing.UsageService;
 import com.chatsaathi.assistant.common.ApiException;
 import com.chatsaathi.assistant.common.AuditService;
 import com.chatsaathi.assistant.common.CryptoService;
+import com.chatsaathi.assistant.referral.ReferralService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -18,14 +19,16 @@ public class WhatsAppOnboardingService {
     private final CryptoService crypto;
     private final UsageService usage;
     private final AuditService audit;
+    private final ReferralService referrals;
 
     public WhatsAppOnboardingService(WhatsAppAccountRepository accounts, WhatsAppClient client, CryptoService crypto,
-                                     UsageService usage, AuditService audit) {
+                                     UsageService usage, AuditService audit, ReferralService referrals) {
         this.accounts = accounts;
         this.client = client;
         this.crypto = crypto;
         this.usage = usage;
         this.audit = audit;
+        this.referrals = referrals;
     }
 
     /** Plan and ownership checks. Returns the existing or a new (unsaved) account for this number. */
@@ -75,6 +78,12 @@ public class WhatsAppOnboardingService {
         account.status = WhatsAppAccount.ACTIVE;
         accounts.save(account);
         audit.log(tenantId, actorUserId, "WHATSAPP_CONNECTED", "method=MANUAL via=" + via + " phone_number_id=" + phoneNumberId);
+        afterConnected(tenantId);
         return account;
+    }
+
+    /** A number was connected: rewards whoever referred this business, the first time. */
+    public void afterConnected(UUID tenantId) {
+        referrals.onWhatsAppConnected(tenantId);
     }
 }

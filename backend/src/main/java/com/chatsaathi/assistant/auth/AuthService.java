@@ -8,6 +8,7 @@ import com.chatsaathi.assistant.common.ApiException;
 import com.chatsaathi.assistant.common.AppProperties;
 import com.chatsaathi.assistant.common.AuditService;
 import com.chatsaathi.assistant.common.Hashing;
+import com.chatsaathi.assistant.referral.ReferralService;
 import com.chatsaathi.assistant.tenant.AiSettings;
 import com.chatsaathi.assistant.tenant.AiSettingsRepository;
 import com.chatsaathi.assistant.tenant.Tenant;
@@ -39,12 +40,13 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuditService audit;
+    private final ReferralService referrals;
     private final Duration refreshTtl;
 
     public AuthService(TenantRepository tenants, AppUserRepository users, AiSettingsRepository aiSettings,
                        SubscriptionRepository subscriptions, RefreshTokenRepository refreshTokens,
                        PasswordEncoder passwordEncoder, JwtService jwtService, AuditService audit,
-                       AppProperties properties) {
+                       ReferralService referrals, AppProperties properties) {
         this.tenants = tenants;
         this.users = users;
         this.aiSettings = aiSettings;
@@ -53,11 +55,13 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.audit = audit;
+        this.referrals = referrals;
         this.refreshTtl = Duration.ofDays(properties.jwt().refreshTtlDays());
     }
 
     @Transactional
-    public TokenPair register(String businessName, String businessType, String name, String email, String password) {
+    public TokenPair register(String businessName, String businessType, String name, String email, String password,
+                              String referralCode) {
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
         if (users.existsByEmail(normalizedEmail)) {
             throw new ApiException(HttpStatus.CONFLICT, "An account with this email already exists");
@@ -66,7 +70,7 @@ public class AuthService {
         tenant.name = businessName.trim();
         tenant.businessType = businessType;
         tenant.slug = uniqueSlug(businessName);
-        tenants.save(tenant);
+        tenants.saveAndFlush(tenant);
 
         AppUser user = new AppUser();
         user.tenantId = tenant.id;
@@ -87,6 +91,7 @@ public class AuthService {
         trial.currentPeriodStart = Instant.now();
         trial.currentPeriodEnd = Instant.now().plus(TRIAL_LENGTH);
         subscriptions.save(trial);
+        referrals.recordSignup(tenant.id, referralCode);
 
         audit.log(tenant.id, user.id, "TENANT_REGISTERED", "Business registered");
         return issueTokens(user, tenant);

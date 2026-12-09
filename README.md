@@ -20,6 +20,7 @@ A multi-tenant SaaS that lets Indian SMEs connect their WhatsApp Business number
 | Lead capture (AI-extracted plus manual), status pipeline, CSV export | `leads/*`, `pages/Leads` |
 | Dashboard: today's messages, new leads, % handled by AI, pending human replies, usage | `analytics/*`, `pages/Dashboard` |
 | Plans (Starter / Growth / Business Pro), 14-day trial, monthly AI-reply limits, number limits | `billing/*`, `pages/Billing` |
+| Refer & earn: each business shares a sign-up link; when a referred business connects WhatsApp, the referrer gets 15 extra days (up to 5 rewards) | `referral/*`, `pages/Referrals`, `pages/Register` |
 | STOP / START opt-out handling, 24-hour service window enforcement | `InboundMessageService`, `ConversationController` |
 | DPDP basics: per-contact export and erasure, message retention job, audit log | `ContactController`, `RetentionJob`, `AuditService` |
 
@@ -159,6 +160,10 @@ DNS: `A @`, `A app`, `A api` → droplet IP. Firewall: allow only 22, 80 and 443
 | Admin panel | `admin-web/` | The ChatSaathi team |
 | API | `backend/` | Shared by all three |
 
+## Referral programme
+
+Every business gets a referral code (created the first time it opens **Refer & earn**) and a link to the sign-up page with the code filled in: `https://<web app>/register?ref=CODE`. The sign-up page shows who invited the visitor and rejects a mistyped code. A referral counts once the referred business connects its first WhatsApp number (manually, through Embedded Signup, or by a platform admin). The referrer then gets 15 more days on its current subscription: a running trial or plan is extended, and an ended one restarts from that day. Only 5 referrals per business are rewarded; later ones still appear in the list as "limit reached". A business can be referred only once, a WhatsApp number can belong to only one business, and the referrer gets a push notification when a reward lands. The numbers are `REWARD_DAYS` and `MAX_REWARDS` in `referral/ReferralService`.
+
 ## Platform admin panel
 
 The ChatSaathi team manages all businesses from the admin panel, a **separate web app** in `admin-web/`. It shares the backend API with the customer app (`frontend/`) but nothing else:
@@ -208,7 +213,7 @@ If you change `OPENAI_CHAT_MODEL` to a reasoning model that rejects `temperature
 
 Base path `/api/v1`. Responses use the shape `{ "success": true, "data": … }` or `{ "success": false, "error": "…" }`.
 
-- **Auth:** `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /users/me`, `GET /users`
+- **Auth:** `POST /auth/register` (optional `referralCode`), `GET /auth/referral/{code}` (public), `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /users/me`, `GET /users`
 - **Business:** `GET|PUT /business/profile`, `GET|PUT /business/settings`
 - **WhatsApp:** `GET /whatsapp/connect`, `POST /whatsapp/accounts`, `GET /whatsapp/accounts`, `GET /whatsapp/numbers`, `POST /whatsapp/disconnect`, `GET /whatsapp/templates`, `GET|POST /webhooks/whatsapp`
 - **Conversations:** `GET /conversations`, `GET /conversations/{id}`, `GET /conversations/{id}/messages`, `POST /conversations/{id}/reply`, `PUT /conversations/{id}/assign`, `PUT /conversations/{id}/ai`, `PUT /conversations/{id}/status`
@@ -218,7 +223,8 @@ Base path `/api/v1`. Responses use the shape `{ "success": true, "data": … }` 
 - **Leads:** `GET /leads`, `POST /leads`, `PUT /leads/{id}`, `GET /leads/export`
 - **Billing:** `GET /billing/plans`, `GET /billing/subscription`, `POST /billing/checkout` (501 for now), `POST /billing/webhook` (501 for now), `GET /usage/summary`
 - **Analytics:** `GET /analytics/summary`
-- **Mobile:** `POST /auth/mobile/login`, `POST /auth/mobile/refresh`, `POST /auth/mobile/logout`, `POST /devices/push`, `POST /devices/push/remove`
+- **Referrals:** `GET /referrals` (the business's code, rewards earned and the businesses it referred)
+- **Mobile:** `POST /auth/mobile/register`, `POST /auth/mobile/login`, `POST /auth/mobile/refresh`, `POST /auth/mobile/logout`, `POST /devices/push`, `POST /devices/push/remove`
 
 ## MVP acceptance checklist
 

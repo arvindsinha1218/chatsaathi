@@ -6,6 +6,7 @@ type AuthState = {
   user: api.User | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
+  signUp: (form: api.SignUpForm) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -25,13 +26,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(r.user);
   }, []);
 
+  const signUp = useCallback(async (form: api.SignUpForm) => {
+    const r = await api.signUp({ ...form, email: form.email.trim(), name: form.name.trim(), businessName: form.businessName.trim() });
+    setUser(r.user);
+  }, []);
+
   const signOut = useCallback(async () => {
     await unregisterPush(); // while the session is still valid
     await api.signOut();
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, loading, signIn, signOut }), [user, loading, signIn, signOut]);
+  const value = useMemo(() => ({ user, loading, signIn, signUp, signOut }), [user, loading, signIn, signUp, signOut]);
   return <AuthContext value={value}>{children}</AuthContext>;
 }
 

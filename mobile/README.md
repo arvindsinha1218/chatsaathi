@@ -2,9 +2,12 @@
 
 A plain React Native app (React Native CLI 0.88, `android/` and `ios/` projects included) for business owners and their team:
 
-- **Home:** today's numbers and recent chats.
+- **Sign up:** create a business with a 14-day Growth trial (optional referral code).
+- **Home:** today's numbers, a 14-day activity chart, the set-up checklist and trial reminders.
 - **Inbox:** read conversations, reply, take over from the AI or hand back.
-- **Leads:** change stage, call or WhatsApp the customer.
+- **Leads:** change stage, call or WhatsApp the customer, add a lead, export CSV.
+- **Knowledge base:** add FAQs, text and files; preview, reindex and delete sources.
+- **More:** WhatsApp numbers (connect manually, or open Connect with Facebook in the browser), Business & AI settings, plans and usage, Refer & earn (share your link, see rewards).
 - **Assistant:** ask the AI a question and see the answer and sources.
 - **Account:** notifications on/off, change password, log out.
 
@@ -108,9 +111,15 @@ Launcher icons, the status-bar notification icon (`ic_notification`) and splash 
 python scripts/generate-icons.py assets android/app/src/main/res
 ```
 
+## Web links the app opens
+
+`WEB_APP_URL` in `src/config.ts` is the customer web app. The app opens it for Connect with Facebook (Facebook does not allow its login inside apps) and uses it for referral links (`/register?ref=CODE`). Set it to the public web address before a release build, or shared referral links will point at `localhost`.
+
+Plan upgrades show the same message as the web: online payments are not switched on yet. When they are, note that Google Play and the App Store may require their own billing for subscriptions bought inside the app.
+
 ## How sign-in works
 
-The app calls `POST /api/v1/auth/mobile/login`. The short-lived access token stays in memory. The refresh token is saved in the Android Keystore / iOS Keychain and rotated on every refresh through `/auth/mobile/refresh`. Logging out revokes it with `/auth/mobile/logout`. Changing the password signs out every other device.
+The app calls `POST /api/v1/auth/mobile/login` (or `/auth/mobile/register` to sign up). The short-lived access token stays in memory. The refresh token is saved in the Android Keystore / iOS Keychain and rotated on every refresh through `/auth/mobile/refresh`. Logging out revokes it with `/auth/mobile/logout`. Changing the password signs out every other device.
 
 ## Checks
 

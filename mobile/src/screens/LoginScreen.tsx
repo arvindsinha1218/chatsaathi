@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@react-native-vector-icons/ionicons/static';
 import { useAuth } from '../lib/auth';
 import { colors } from '../lib/theme';
 import { Button, ErrorNote, styles } from '../components/ui';
+import { useAppNavigation } from '../navigation';
 
 export default function Login() {
   const { signIn } = useAuth();
+  const navigation = useAppNavigation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -55,9 +57,11 @@ export default function Login() {
             </View>
             <Button title="Log in" onPress={submit} loading={busy} />
           </View>
-          <Text style={{ marginTop: 20, textAlign: 'center', color: '#9fb6ad', fontSize: 13 }}>
-            New business? Sign up on the ChatSaathi website, then log in here.
-          </Text>
+          <Pressable onPress={() => navigation.navigate('SignUp')} style={{ marginTop: 20 }} hitSlop={8}>
+            <Text style={{ textAlign: 'center', color: '#9fb6ad', fontSize: 14 }}>
+              New business? <Text style={{ color: '#72d3ab', fontWeight: '700' }}>Start a free trial</Text>
+            </Text>
+          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

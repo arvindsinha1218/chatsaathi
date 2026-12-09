@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  BookOpen, CreditCard, LayoutDashboard, LogOut, Menu, MessageSquareText, Settings2, Smartphone, Sparkles, UserCog, Users, X,
+  BookOpen, CreditCard, Gift, LayoutDashboard, LogOut, Menu, MessageSquareText, Settings2, Smartphone, Sparkles, UserCog, Users, X,
 } from 'lucide-react';
 import { api, type Subscription, type Summary } from '../api';
 import { useAuth } from '../auth';
@@ -48,6 +48,7 @@ export default function Layout() {
       title: 'Account',
       items: [
         { to: '/billing', label: 'Usage & Billing', icon: CreditCard },
+        { to: '/referrals', label: 'Refer & earn', icon: Gift },
         { to: '/account', label: 'My account', icon: UserCog },
       ],
     },
@@ -99,7 +100,10 @@ export default function Layout() {
         <div className="mx-4 mb-4 rounded-xl bg-gradient-to-br from-brand-700 to-brand-900 p-4 text-white">
           <div className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="h-4 w-4 text-saffron-300" /> Free trial</div>
           <p className="mt-1 text-xs text-brand-100">{daysLeft} day{daysLeft === 1 ? '' : 's'} left on the {sub.planName} plan.</p>
-          <Link to="/billing" className="mt-3 inline-block rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-brand-800 hover:bg-brand-50">View plans</Link>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link to="/billing" className="inline-block rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-brand-800 hover:bg-brand-50">View plans</Link>
+            <Link to="/referrals" className="inline-block rounded-lg border border-white/25 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/10">Get free days</Link>
+          </div>
         </div>
       )}
 

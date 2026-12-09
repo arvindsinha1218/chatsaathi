@@ -70,7 +70,7 @@ class EmbeddedSignupTest {
         AppProperties props = new AppProperties("https://api.example.com", null, null, wa, null, null, null, null, null, null, null, null);
         AuditService audit = mock(AuditService.class);
         return new WhatsAppController(accounts, client, crypto, audit, props,
-                new WhatsAppOnboardingService(accounts, client, crypto, usage, audit));
+                new WhatsAppOnboardingService(accounts, client, crypto, usage, audit, mock(com.chatsaathi.assistant.referral.ReferralService.class)));
     }
 
     private static WhatsAppController.EmbeddedSignupRequest request(boolean coexistence) {

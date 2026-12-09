@@ -124,12 +124,13 @@ export function listenForPush(onOpen: (m: PushMessage) => void, onForeground: (m
   return () => subs.forEach((u) => u());
 }
 
-export type PushTarget = { screen: 'Conversation'; id: string } | { screen: 'Leads' } | null;
+export type PushTarget = { screen: 'Conversation'; id: string } | { screen: 'Leads' } | { screen: 'Referrals' } | null;
 
 /** Where a tapped notification should open. */
 export function targetFor(data: Record<string, unknown> | undefined): PushTarget {
   if (!data) return null;
   if (data.type === 'conversation' && typeof data.conversationId === 'string') return { screen: 'Conversation', id: data.conversationId };
   if (data.type === 'lead') return { screen: 'Leads' };
+  if (data.type === 'referral') return { screen: 'Referrals' };
   return null;
 }

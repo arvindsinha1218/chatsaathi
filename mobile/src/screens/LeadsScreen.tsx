@@ -1,11 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Linking, Modal, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@react-native-vector-icons/ionicons/static';
-import { api, type Lead } from '../lib/api';
+import { api, apiText, type Lead } from '../lib/api';
 import { displayPhone, timeAgo } from '../lib/format';
 import { colors, statusStyle } from '../lib/theme';
-import { Avatar, Badge, Chip, Empty, ErrorNote, styles } from '../components/ui';
+import { Avatar, Badge, Button, Chip, Empty, ErrorNote, Field, styles } from '../components/ui';
 
 const STAGES = ['NEW', 'CONTACTED', 'QUALIFIED', 'CONVERTED', 'LOST'];
 
@@ -15,6 +15,10 @@ export default function Leads() {
   const [picking, setPicking] = useState<Lead | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState({ name: '', phoneNumber: '', enquiry: '', notes: '' });
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -40,9 +44,39 @@ export default function Leads() {
     }
   };
 
+  const addLead = async () => {
+    setFormError(null);
+    if (!form.name.trim() && !form.phoneNumber.trim()) return setFormError('Enter a name or a phone number.');
+    setSaving(true);
+    try {
+      await api('/leads', { method: 'POST', body: form });
+      setAdding(false);
+      setForm({ name: '', phoneNumber: '', enquiry: '', notes: '' });
+      await load();
+    } catch (e) {
+      setFormError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const exportCsv = async () => {
+    setError(null);
+    try {
+      const csv = await apiText('/leads/export');
+      await Share.share({ title: 'leads.csv', message: csv });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   return (
     <View style={{ flex: 1 }}>
       <View style={{ backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 12 }}>
+          <Button title="Add lead" icon="person-add-outline" onPress={() => { setFormError(null); setAdding(true); }} style={{ flex: 1, paddingVertical: 9 }} />
+          <Button title="Export CSV" icon="share-outline" variant="secondary" onPress={exportCsv} style={{ flex: 1, paddingVertical: 9 }} />
+        </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ padding: 12, gap: 8 }}>
           <Chip label="All" count={leads.length} active={!stage} onPress={() => setStage('')} />
           {STAGES.map((s) => <Chip key={s} label={statusStyle[s].label} count={count(s)} active={stage === s} onPress={() => setStage(s)} />)}
@@ -92,6 +126,24 @@ export default function Leads() {
           </View>
         )}
       />
+
+      <Modal visible={adding} transparent animationType="slide" onRequestClose={() => setAdding(false)}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <Pressable style={{ flex: 1, backgroundColor: 'rgba(10,20,17,0.45)', justifyContent: 'flex-end' }} onPress={() => setAdding(false)}>
+            <Pressable style={{ backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32 }}>
+              <ScrollView contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
+                <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Add a lead</Text>
+                <ErrorNote message={formError} />
+                <Field label="Name" value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} autoCapitalize="words" />
+                <Field label="Phone number" value={form.phoneNumber} onChangeText={(v) => setForm({ ...form, phoneNumber: v })} keyboardType="phone-pad" placeholder="+91 98765 43210" />
+                <Field label="Enquiry" value={form.enquiry} onChangeText={(v) => setForm({ ...form, enquiry: v })} multiline placeholder="What are they interested in?" />
+                <Field label="Notes" value={form.notes} onChangeText={(v) => setForm({ ...form, notes: v })} multiline />
+                <Button title="Save lead" onPress={addLead} loading={saving} />
+              </ScrollView>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
 
       <Modal visible={!!picking} transparent animationType="fade" onRequestClose={() => setPicking(null)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(10,20,17,0.45)', justifyContent: 'flex-end' }} onPress={() => setPicking(null)}>

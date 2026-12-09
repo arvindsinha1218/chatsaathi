@@ -37,7 +37,8 @@ public class AuthController {
 
     public record RegisterRequest(@NotBlank @Size(max = 150) String businessName, @Size(max = 80) String businessType,
                                   @NotBlank @Size(max = 150) String name, @NotBlank @Email String email,
-                                  @NotBlank @Size(min = 8, max = 100) String password) {}
+                                  @NotBlank @Size(min = 8, max = 100) String password,
+                                  @Size(max = 16) String referralCode) {}
 
     public record LoginRequest(@NotBlank @Email String email, @NotBlank String password) {}
 
@@ -53,7 +54,7 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest req) {
-        return respond(authService.register(req.businessName(), req.businessType(), req.name(), req.email(), req.password()), false);
+        return respond(authService.register(req.businessName(), req.businessType(), req.name(), req.email(), req.password(), req.referralCode()), false);
     }
 
     // ---------- customer app ----------
@@ -83,6 +84,11 @@ public class AuthController {
     public record MobileAuthResponse(String accessToken, long expiresIn, String refreshToken, UserController.UserDto user) {}
 
     public record RefreshRequest(@NotBlank @Size(max = 200) String refreshToken) {}
+
+    @PostMapping("/mobile/register")
+    public ApiResponse<MobileAuthResponse> mobileRegister(@Valid @RequestBody RegisterRequest req) {
+        return ApiResponse.ok(mobile(authService.register(req.businessName(), req.businessType(), req.name(), req.email(), req.password(), req.referralCode())));
+    }
 
     @PostMapping("/mobile/login")
     public ApiResponse<MobileAuthResponse> mobileLogin(@Valid @RequestBody LoginRequest req) {
