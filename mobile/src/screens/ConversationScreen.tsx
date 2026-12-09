@@ -9,6 +9,7 @@ import { useAuth } from '../lib/auth';
 import { clockTime, displayPhone } from '../lib/format';
 import { colors } from '../lib/theme';
 import { ErrorNote } from '../components/ui';
+import { ReportReplyLink } from '../components/ReportReply';
 
 function Ticks({ status }: { status: string | null }) {
   if (status === 'READ') return <Ionicons name="checkmark-done" size={14} color="#0ea5e9" />;
@@ -34,6 +35,7 @@ function Bubble({ m }: { m: Message }) {
         </View>
         {m.deliveryStatus === 'FAILED' && m.errorMessage ? <Text style={{ fontSize: 11, color: colors.danger, marginTop: 2 }}>Not delivered: {m.errorMessage}</Text> : null}
       </View>
+      {m.senderType === 'AI' && <ReportReplyLink target={{ messageId: m.id }} />}
     </View>
   );
 }

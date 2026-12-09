@@ -8,6 +8,7 @@ import Businesses from './pages/Businesses';
 import BusinessDetail from './pages/BusinessDetail';
 import Activity from './pages/Activity';
 import Account from './pages/Account';
+import AiReports from './pages/AiReports';
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="/businesses" element={<Businesses />} />
         <Route path="/businesses/:id" element={<BusinessDetail />} />
         <Route path="/activity" element={<Activity />} />
+        <Route path="/ai-reports" element={<AiReports />} />
         <Route path="/account" element={<Account />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

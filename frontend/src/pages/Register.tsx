@@ -85,6 +85,7 @@ export default function Register() {
             {referrer === '' && <p className="mt-1.5 text-xs text-red-600">We could not find this code. Check it, or leave it empty.</p>}
           </div>
         </div>
+        <p className="text-xs text-ink-500">By creating an account you agree to our <Link to="/privacy" className="font-semibold text-brand-700 hover:underline">Privacy Policy</Link>.</p>
         <button className="btn-primary w-full py-3" disabled={busy}>{busy ? <><Spinner /> Creating your accountâ€¦</> : 'Create account'}</button>
       </form>
     </AuthShell>

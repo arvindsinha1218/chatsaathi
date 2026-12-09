@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { checkReferral } from '../lib/api';
+import { PRIVACY_URL } from '../config';
 import { useAuth } from '../lib/auth';
 import { colors } from '../lib/theme';
 import { Button, Chip, ErrorNote, Field, styles } from '../components/ui';
@@ -79,6 +80,10 @@ export default function SignUpScreen() {
                 <Text style={{ color: colors.ink, flex: 1 }}>You were invited by <Text style={{ fontWeight: '700' }}>{referrer}</Text>.</Text>
               </View>
             )}
+            <Text style={{ fontSize: 12, color: colors.inkMuted }}>
+              By creating an account you agree to our{' '}
+              <Text style={{ color: colors.brand, fontWeight: '700' }} onPress={() => Linking.openURL(PRIVACY_URL)}>Privacy Policy</Text>.
+            </Text>
             <Button title={busy ? 'Creating your account…' : 'Create account'} onPress={submit} loading={busy} />
           </View>
 

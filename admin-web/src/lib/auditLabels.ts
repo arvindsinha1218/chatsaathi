@@ -1,5 +1,12 @@
 const LABELS: Record<string, string> = {
   TENANT_REGISTERED: 'Business signed up',
+  BUSINESS_DELETED_SELF: 'Business deleted its account',
+  USER_DELETED_SELF: 'User deleted their login',
+  AI_REPLY_REPORTED: 'AI reply reported',
+  ADMIN_AI_REPORT_REVIEWED: 'Admin reviewed an AI report',
+  REFERRAL_SIGNED_UP: 'Referred business signed up',
+  REFERRAL_REWARDED: 'Referral reward earned',
+  REFERRAL_LIMIT_REACHED: 'Referral (reward limit reached)',
   USER_LOGIN: 'Signed in',
   PASSWORD_CHANGED: 'Changed password',
   WHATSAPP_CONNECTED: 'Connected a WhatsApp number',

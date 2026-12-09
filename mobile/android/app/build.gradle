@@ -85,6 +85,16 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// The Play Store bundle must talk to the live servers, not this PC (see src/config.ts).
+tasks.matching { it.name == 'bundleRelease' }.configureEach {
+    doFirst {
+        def cfg = file("${rootDir}/../src/config.ts").text
+        if (cfg =~ /APP_TARGET\s*=\s*'local'/) {
+            throw new GradleException("src/config.ts still has APP_TARGET = 'local'. Set it to 'production' (and fill in your HTTPS addresses) before building for the Play Store.")
+        }
+    }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion

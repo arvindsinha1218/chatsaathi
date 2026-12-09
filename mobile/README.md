@@ -113,9 +113,16 @@ python scripts/generate-icons.py assets android/app/src/main/res
 
 ## Web links the app opens
 
-`WEB_APP_URL` in `src/config.ts` is the customer web app. The app opens it for Connect with Facebook (Facebook does not allow its login inside apps) and uses it for referral links (`/register?ref=CODE`). Set it to the public web address before a release build, or shared referral links will point at `localhost`.
+`src/config.ts` has an `APP_TARGET` switch: `'local'` (this PC, for development and test APKs) or `'production'` (your HTTPS API and web app; fill in the addresses). `gradlew bundleRelease`, the Play Store build, refuses to run while it is `'local'`. `WEB_APP_URL` is the customer web app. The app opens it for Connect with Facebook (Facebook does not allow its login inside apps) and uses it for referral links (`/register?ref=CODE`). Set it to the public web address before a release build, or shared referral links will point at `localhost`.
 
-Plan upgrades show the same message as the web: online payments are not switched on yet. When they are, note that Google Play and the App Store may require their own billing for subscriptions bought inside the app.
+The app shows plans and usage but does not sell or change plans, so Google Play Billing is not needed. If you ever add in-app purchase of plans, Google Play and the App Store require their own billing (or, in India, Google's user choice billing).
+
+## Google Play requirements already in the app
+
+- **Account deletion:** More → My account → Delete account (password required), and the public page `WEB_APP_URL/delete-account` for the Play Console form.
+- **Privacy policy:** linked from sign-up and My account; the URL for the Play Console is `WEB_APP_URL/privacy`.
+- **AI-generated content:** every AI reply in a conversation and in Test your assistant has a Report link; reports appear in the admin panel under Reported AI replies.
+- **Permissions:** only internet and notifications.
 
 ## How sign-in works
 

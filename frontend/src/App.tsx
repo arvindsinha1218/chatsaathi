@@ -14,6 +14,8 @@ import WhatsApp from './pages/WhatsApp';
 import Billing from './pages/Billing';
 import Referrals from './pages/Referrals';
 import Account from './pages/Account';
+import Privacy from './pages/Privacy';
+import DeleteAccount from './pages/DeleteAccount';
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -32,6 +34,8 @@ export default function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/delete-account" element={<DeleteAccount />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -50,6 +54,8 @@ export default function App() {
         <Route path="/account" element={<Account />} />
         <Route path="/referrals" element={<Referrals />} />
       </Route>
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/delete-account" element={<DeleteAccount />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

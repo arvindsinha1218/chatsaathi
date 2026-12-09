@@ -5,7 +5,7 @@ import { Ionicons } from '@react-native-vector-icons/ionicons/static';
 import { api, rupees, type Plan, type Subscription, type Usage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { colors } from '../lib/theme';
-import { Badge, Button, Card, ErrorNote, SuccessNote, styles, type IconName } from '../components/ui';
+import { Badge, Card, ErrorNote, styles, type IconName } from '../components/ui';
 
 const n = (v: number | undefined) => (v == null ? '–' : v.toLocaleString('en-IN'));
 
@@ -16,9 +16,7 @@ export default function BillingScreen() {
   const [sub, setSub] = useState<Subscription | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [choosing, setChoosing] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -33,21 +31,6 @@ export default function BillingScreen() {
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const choose = async (code: string) => {
-    setError(null);
-    setNotice(null);
-    setChoosing(code);
-    try {
-      await api('/billing/checkout', { method: 'POST', body: { plan: code } });
-      await load();
-    } catch (e) {
-      // Online payments are not enabled yet: the server explains how to upgrade.
-      setNotice((e as Error).message);
-    } finally {
-      setChoosing(null);
-    }
-  };
-
   const pct = usage && usage.aiRepliesLimit > 0 ? Math.min(100, Math.round((100 * usage.aiRepliesUsed) / usage.aiRepliesLimit)) : 0;
   const daysLeft = sub ? Math.max(0, Math.ceil((new Date(sub.currentPeriodEnd).getTime() - Date.now()) / 86_400_000)) : 0;
   const month = usage ? new Date(usage.period + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : '';
@@ -56,7 +39,6 @@ export default function BillingScreen() {
     <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
       <ErrorNote message={error} />
-      <SuccessNote message={notice} />
 
       <View style={{ backgroundColor: colors.inkDark, borderRadius: 20, padding: 20 }}>
         <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 1, color: '#94a3b8' }}>CURRENT PLAN</Text>
@@ -72,7 +54,7 @@ export default function BillingScreen() {
             </Text>
             {!sub.usable && (
               <Text style={{ marginTop: 10, backgroundColor: 'rgba(233,147,14,0.18)', color: '#fcd34d', padding: 10, borderRadius: 10, fontSize: 13 }}>
-                Your subscription has ended, so AI replies are paused. Choose a plan to resume.
+                Your subscription has ended, so AI replies are paused.
               </Text>
             )}
           </>
@@ -114,7 +96,6 @@ export default function BillingScreen() {
       {plans.map((p) => {
         const current = sub?.plan === p.code;
         const featured = p.code === 'GROWTH';
-        const activeCurrent = current && sub?.status === 'ACTIVE';
         return (
           <Card key={p.code} style={[{ gap: 10 }, featured && { borderColor: colors.brand, borderWidth: 2 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -137,20 +118,12 @@ export default function BillingScreen() {
                 <Text style={{ color: colors.ink }}>{f}</Text>
               </View>
             ))}
-            {isOwner && (
-              <Button
-                title={current ? (activeCurrent ? 'Current plan' : 'Subscribe') : `Choose ${p.name}`}
-                variant={featured ? 'primary' : 'secondary'}
-                disabled={activeCurrent}
-                loading={choosing === p.code}
-                onPress={() => choose(p.code)}
-                style={{ marginTop: 4 }}
-              />
-            )}
           </Card>
         );
       })}
-      {!isOwner && <Text style={[styles.muted, { textAlign: 'center' }]}>Only the business owner can change the plan.</Text>}
+      <Text style={[styles.muted, { textAlign: 'center' }]}>
+        Plans can't be bought or changed in the app.{isOwner ? '' : ' The business owner manages the plan.'}
+      </Text>
       <Text style={{ fontSize: 12, color: colors.inkMuted, marginBottom: 12 }}>
         Prices exclude GST, Meta’s WhatsApp conversation charges and usage beyond the plan allowance.
       </Text>

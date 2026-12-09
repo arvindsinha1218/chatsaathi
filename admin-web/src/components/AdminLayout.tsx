@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Building2, History, LayoutDashboard, LogOut, Menu, ShieldCheck, UserCog, X } from 'lucide-react';
+import { Building2, Flag, History, LayoutDashboard, LogOut, Menu, ShieldCheck, UserCog, X } from 'lucide-react';
 import { useAuth } from '../auth';
 import { Logo } from './Logo';
 import { Avatar } from './ui';
@@ -9,6 +9,7 @@ const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/businesses', label: 'Businesses', icon: Building2, end: false },
   { to: '/activity', label: 'Activity log', icon: History, end: false },
+  { to: '/ai-reports', label: 'Reported AI replies', icon: Flag, end: false },
 ];
 
 /** Shell for the ChatSaathi team's platform admin panel. */

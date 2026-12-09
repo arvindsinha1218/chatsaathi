@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Alert, Linking, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { version } from '../../package.json';
 import { api } from '../lib/api';
+import { DELETE_ACCOUNT_URL, PRIVACY_URL } from '../config';
 import { useAuth } from '../lib/auth';
 import { colors } from '../lib/theme';
 import { isPushEnabled, setPushEnabled, type PushStatus } from '../lib/push';
-import { Avatar, Button, Card, ErrorNote, styles } from '../components/ui';
+import { Avatar, Button, Card, ErrorNote, MenuRow, styles } from '../components/ui';
 
 export default function Account() {
   const { user, signIn, signOut } = useAuth();
@@ -102,9 +103,74 @@ export default function Account() {
       </Card>
 
 
+      <Card style={{ padding: 0, overflow: 'hidden' }}>
+        <MenuRow icon="shield-checkmark-outline" title="Privacy policy" subtitle="What we collect and your rights" onPress={() => Linking.openURL(PRIVACY_URL)} />
+      </Card>
+
       <Button title="Log out" icon="log-out-outline" onPress={confirmSignOut} variant="danger" />
+
+      <DeleteAccountCard />
       <Text style={{ textAlign: 'center', fontSize: 12, color: colors.inkMuted }}>ChatSaathi {version}</Text>
     </ScrollView>
+  );
+}
+
+/** Self-service deletion (Google Play / DPDP). The owner deletes the whole business; others only their login. */
+function DeleteAccountCard() {
+  const { user, signOut } = useAuth();
+  const owner = user?.role === 'OWNER';
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/account/delete', { method: 'POST', body: { password } });
+      await signOut();
+      Alert.alert('Account deleted', owner ? 'Your business and its data have been deleted.' : 'Your login has been deleted.');
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  const confirmDelete = () => {
+    if (!password) return setError('Enter your password.');
+    Alert.alert(
+      owner ? 'Delete business permanently?' : 'Delete your login?',
+      owner
+        ? `All of ${user?.tenantName}'s conversations, contacts, leads, knowledge base, WhatsApp connection and team logins will be deleted. This cannot be undone.`
+        : 'Your login will be deleted. This cannot be undone.',
+      [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: remove }],
+    );
+  };
+
+  return (
+    <Card style={{ gap: 10, borderColor: '#fecaca' }}>
+      <Text style={{ fontSize: 16, fontWeight: '700', color: colors.danger }}>Delete account</Text>
+      <Text style={styles.muted}>
+        {owner
+          ? 'Permanently deletes your business and everything in it, including conversations, contacts, leads, the knowledge base and team logins.'
+          : 'Permanently deletes your login. The business keeps its data.'}
+      </Text>
+      <Text style={{ color: colors.brand, fontWeight: '700' }} onPress={() => Linking.openURL(DELETE_ACCOUNT_URL)}>What gets deleted</Text>
+      {!open ? (
+        <Button title="Delete my account…" variant="danger" onPress={() => setOpen(true)} />
+      ) : (
+        <>
+          <ErrorNote message={error} />
+          <View>
+            <Text style={styles.label}>Your password</Text>
+            <TextInput style={styles.input} secureTextEntry value={password} onChangeText={setPassword} textContentType="password" />
+          </View>
+          <Button title={owner ? 'Delete business permanently' : 'Delete my login permanently'} variant="danger" icon="trash-outline" onPress={confirmDelete} loading={busy} />
+          <Button title="Cancel" variant="secondary" onPress={() => { setOpen(false); setPassword(''); setError(null); }} />
+        </>
+      )}
+    </Card>
   );
 }
 

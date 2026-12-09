@@ -105,8 +105,8 @@ public class ReferralService {
     /** Businesses this tenant referred. Reads the referred businesses' names, so runs in system context. */
     public List<ReferredBusiness> referredBy(UUID tenantId) {
         return TenantContext.callAs(null, () -> jdbc.query("""
-                SELECT t.name, r.status, r.created_at, r.qualified_at, r.reward_days
-                FROM referrals r JOIN tenants t ON t.id = r.referred_tenant_id
+                SELECT coalesce(t.name, 'A business that closed its account'), r.status, r.created_at, r.qualified_at, r.reward_days
+                FROM referrals r LEFT JOIN tenants t ON t.id = r.referred_tenant_id
                 WHERE r.tenant_id = ? ORDER BY r.created_at DESC
                 """, (rs, i) -> new ReferredBusiness(rs.getString(1), rs.getString(2), instant(rs.getTimestamp(3)),
                 instant(rs.getTimestamp(4)), rs.getInt(5)), tenantId));

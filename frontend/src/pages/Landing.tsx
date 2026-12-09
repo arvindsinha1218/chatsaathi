@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight, BadgeCheck, BookOpen, Bot, Building2, Check, ChevronDown, Clock, GraduationCap, Hand, Inbox, Plane,
   ShieldCheck, ShoppingBag, Sparkles, Stethoscope, UserPlus, Utensils, Zap,
@@ -52,8 +53,18 @@ const FAQS = [
 ];
 
 export default function Landing() {
+  const [params] = useSearchParams();
+  const deleted = params.get('deleted') === '1';
+  useEffect(() => {
+    if (deleted) window.scrollTo(0, 0);
+  }, [deleted]);
   return (
     <div className="bg-white text-ink-900">
+      {deleted && (
+        <div role="status" className="bg-ink-950 px-4 py-2.5 text-center text-sm text-white">
+          Your account has been deleted. Thank you for trying ChatSaathi.
+        </div>
+      )}
       {/* Nav */}
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
@@ -254,7 +265,11 @@ export default function Landing() {
       <footer className="border-t border-slate-200/70">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-ink-500 sm:flex-row sm:px-6">
           <div className="flex items-center gap-3"><Logo /><span className="hidden sm:inline">Your Business. Always Connected.</span></div>
-          <div>© {new Date().getFullYear()} ChatSaathi. Made in India.</div>
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <Link to="/privacy" className="hover:text-ink-900">Privacy Policy</Link>
+            <Link to="/delete-account" className="hover:text-ink-900">Delete account</Link>
+            <span>© {new Date().getFullYear()} ChatSaathi. Made in India.</span>
+          </div>
         </div>
       </footer>
     </div>

@@ -4,6 +4,7 @@ import { Ionicons } from '@react-native-vector-icons/ionicons/static';
 import { api, type AiTestResult } from '../lib/api';
 import { colors } from '../lib/theme';
 import { ErrorNote } from '../components/ui';
+import { ReportReplyLink } from '../components/ReportReply';
 
 type Turn = { question: string; result?: AiTestResult; error?: string };
 
@@ -57,6 +58,7 @@ export default function Assistant() {
                 <Text style={{ alignSelf: 'flex-end', fontSize: 12, color: colors.inkMuted }}>
                   Confidence {Math.round(t.result.confidence * 100)}% · {t.result.knowledge_chunks_used} sources{t.result.lead_detected ? ' · lead detected' : ''}
                 </Text>
+                {!!t.result.reply && <ReportReplyLink target={{ question: t.question, answer: t.result.reply }} />}
                 {t.result.would_hand_over && (
                   <View style={{ alignSelf: 'flex-end', maxWidth: '90%', backgroundColor: colors.saffronSoft, borderRadius: 10, padding: 10 }}>
                     <Text style={{ fontSize: 13, color: '#b45309' }}>On WhatsApp this would go to your team instead, because the answer is not well supported by your knowledge base.</Text>

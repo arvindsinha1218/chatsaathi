@@ -21,6 +21,8 @@ A multi-tenant SaaS that lets Indian SMEs connect their WhatsApp Business number
 | Dashboard: today's messages, new leads, % handled by AI, pending human replies, usage | `analytics/*`, `pages/Dashboard` |
 | Plans (Starter / Growth / Business Pro), 14-day trial, monthly AI-reply limits, number limits | `billing/*`, `pages/Billing` |
 | Refer & earn: each business shares a sign-up link; when a referred business connects WhatsApp, the referrer gets 15 extra days (up to 5 rewards) | `referral/*`, `pages/Referrals`, `pages/Register` |
+| Self-service account deletion (owner deletes the whole business), public privacy policy and account-deletion pages | `account/*`, `pages/Privacy`, `pages/DeleteAccount`, `pages/Account` |
+| Reporting AI replies from the mobile app, reviewed in the admin panel | `ai/AiReportController`, `admin/AdminAiReportController`, admin `pages/AiReports` |
 | STOP / START opt-out handling, 24-hour service window enforcement | `InboundMessageService`, `ConversationController` |
 | DPDP basics: per-contact export and erasure, message retention job, audit log | `ContactController`, `RetentionJob`, `AuditService` |
 
@@ -164,6 +166,12 @@ DNS: `A @`, `A app`, `A api` → droplet IP. Firewall: allow only 22, 80 and 443
 
 Every business gets a referral code (created the first time it opens **Refer & earn**) and a link to the sign-up page with the code filled in: `https://<web app>/register?ref=CODE`. The sign-up page shows who invited the visitor and rejects a mistyped code. A referral counts once the referred business connects its first WhatsApp number (manually, through Embedded Signup, or by a platform admin). The referrer then gets 15 more days on its current subscription: a running trial or plan is extended, and an ended one restarts from that day. Only 5 referrals per business are rewarded; later ones still appear in the list as "limit reached". A business can be referred only once, a WhatsApp number can belong to only one business, and the referrer gets a push notification when a reward lands. The numbers are `REWARD_DAYS` and `MAX_REWARDS` in `referral/ReferralService`.
 
+## Privacy policy and account deletion
+
+The customer web app serves a privacy policy at `/privacy` and account-deletion instructions at `/delete-account`; both are public, which is what Google Play asks for. **Fill in the company details in `frontend/src/legal.ts` before going live** (legal name, address, support and privacy emails, Grievance Officer, server location) and have the policy reviewed by a lawyer.
+
+Deleting the account from My account (web) or More → My account (mobile) asks for the password. For the owner it removes the business from every table, deletes its uploaded files and leaves only a platform audit entry with the tenant ID. For any other team member it removes only their login. A deleted business keeps no link from referrals: the referrer's reward and its 5-reward cap stay intact.
+
 ## Platform admin panel
 
 The ChatSaathi team manages all businesses from the admin panel, a **separate web app** in `admin-web/`. It shares the backend API with the customer app (`frontend/`) but nothing else:
@@ -219,10 +227,11 @@ Base path `/api/v1`. Responses use the shape `{ "success": true, "data": … }` 
 - **Conversations:** `GET /conversations`, `GET /conversations/{id}`, `GET /conversations/{id}/messages`, `POST /conversations/{id}/reply`, `PUT /conversations/{id}/assign`, `PUT /conversations/{id}/ai`, `PUT /conversations/{id}/status`
 - **Contacts (DPDP):** `GET /contacts/{id}/export`, `DELETE /contacts/{id}`
 - **Knowledge:** `POST /knowledge/documents` (multipart), `POST /knowledge/text`, `POST /knowledge/faq`, `GET /knowledge/documents`, `DELETE /knowledge/documents/{id}`, `POST /knowledge/reindex`, `GET /knowledge/preview?documentId=`
-- **AI:** `POST /ai/test`
+- **AI:** `POST /ai/test`, `POST /ai/reports`
 - **Leads:** `GET /leads`, `POST /leads`, `PUT /leads/{id}`, `GET /leads/export`
 - **Billing:** `GET /billing/plans`, `GET /billing/subscription`, `POST /billing/checkout` (501 for now), `POST /billing/webhook` (501 for now), `GET /usage/summary`
 - **Analytics:** `GET /analytics/summary`
+- **Account:** `POST /account/delete` (password required; the owner deletes the whole business)
 - **Referrals:** `GET /referrals` (the business's code, rewards earned and the businesses it referred)
 - **Mobile:** `POST /auth/mobile/register`, `POST /auth/mobile/login`, `POST /auth/mobile/refresh`, `POST /auth/mobile/logout`, `POST /devices/push`, `POST /devices/push/remove`
 
