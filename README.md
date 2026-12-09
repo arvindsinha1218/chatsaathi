@@ -18,6 +18,7 @@ A multi-tenant SaaS that lets Indian SMEs connect their WhatsApp Business number
 | Conversation inbox with history, delivery status, take over, hand back to AI, close | `conversation/*`, `pages/Inbox` |
 | Human handover on low confidence, a request for a human, complaints, AI errors or used-up allowance | `conversation/InboundMessageService`, `ai/AiResult` |
 | Lead capture (AI-extracted plus manual), status pipeline, CSV export | `leads/*`, `pages/Leads` |
+| AI Bot insights: detected language and intent per conversation, hot/warm/cold lead temperature (push on hot leads), and a rolling AI memory of each conversation fed back into later replies | `ai/PromptBuilder`, `conversation/InboundMessageService`, `components/aiInsights` |
 | Dashboard: today's messages, new leads, % handled by AI, pending human replies, usage | `analytics/*`, `pages/Dashboard` |
 | Plans (Starter / Growth / Business Pro), 14-day trial, monthly AI-reply limits, number limits | `billing/*`, `pages/Billing` |
 | Refer & earn: each business shares a sign-up link; when a referred business connects WhatsApp, the referrer gets 15 extra days (up to 5 rewards) | `referral/*`, `pages/Referrals`, `pages/Register` |
@@ -228,7 +229,7 @@ Base path `/api/v1`. Responses use the shape `{ "success": true, "data": … }` 
 - **Contacts (DPDP):** `GET /contacts/{id}/export`, `DELETE /contacts/{id}`
 - **Knowledge:** `POST /knowledge/documents` (multipart), `POST /knowledge/text`, `POST /knowledge/faq`, `GET /knowledge/documents`, `DELETE /knowledge/documents/{id}`, `POST /knowledge/reindex`, `GET /knowledge/preview?documentId=`
 - **AI:** `POST /ai/test`, `POST /ai/reports`
-- **Leads:** `GET /leads`, `POST /leads`, `PUT /leads/{id}`, `GET /leads/export`
+- **Leads:** `GET /leads` (optional `status`, `temperature=HOT|WARM|COLD`), `POST /leads`, `PUT /leads/{id}` (incl. `temperature`), `GET /leads/export`
 - **Billing:** `GET /billing/plans`, `GET /billing/subscription`, `POST /billing/checkout` (501 for now), `POST /billing/webhook` (501 for now), `GET /usage/summary`
 - **Analytics:** `GET /analytics/summary`
 - **Account:** `POST /account/delete` (password required; the owner deletes the whole business)

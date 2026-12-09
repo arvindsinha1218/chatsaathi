@@ -6,6 +6,7 @@ import com.chatsaathi.assistant.common.AppProperties;
 import com.chatsaathi.assistant.conversation.Message;
 import com.chatsaathi.assistant.conversation.MessageRepository;
 import com.chatsaathi.assistant.knowledge.KnowledgeChunkStore;
+import com.chatsaathi.assistant.leads.Lead;
 import com.chatsaathi.assistant.tenant.AiSettings;
 import com.chatsaathi.assistant.tenant.Tenant;
 import com.chatsaathi.assistant.tenant.TenantRepository;
@@ -52,6 +53,15 @@ public class AiReplyService {
      */
     public AiResult generateReply(UUID tenantId, UUID conversationId, UUID currentMessageId, String customerMessage,
                                   AiSettings settings) {
+        return generateReply(tenantId, conversationId, currentMessageId, customerMessage, settings, null);
+    }
+
+    /**
+     * @param memory the AI's earlier summary of this conversation, so it remembers context that has
+     *               scrolled out of the recent-message window; null when there is none
+     */
+    public AiResult generateReply(UUID tenantId, UUID conversationId, UUID currentMessageId, String customerMessage,
+                                  AiSettings settings, String memory) {
         Tenant tenant = tenants.findById(tenantId).orElseThrow();
 
         AiProvider.EmbeddingResult queryEmbedding = ai.embedQuery(customerMessage);
@@ -59,7 +69,7 @@ public class AiReplyService {
         List<String> knowledge = chunks.search(tenantId, queryEmbedding.vectors().get(0), topK);
 
         List<Map<String, String>> prompt = new ArrayList<>();
-        prompt.add(Map.of("role", "system", "content", PromptBuilder.systemPrompt(tenant, settings, knowledge)));
+        prompt.add(Map.of("role", "system", "content", PromptBuilder.systemPrompt(tenant, settings, knowledge, memory)));
         if (conversationId != null && settings.maxHistoryMessages > 0) {
             List<Message> history = new ArrayList<>(messages.findByTenantIdAndConversationIdOrderByCreatedAtDesc(
                     tenantId, conversationId, PageRequest.of(0, settings.maxHistoryMessages + 1)));
@@ -89,6 +99,8 @@ public class AiReplyService {
                     lead.path("is_lead").asBoolean(false),
                     text(lead, "name"),
                     text(lead, "enquiry"),
+                    lead.path("is_lead").asBoolean(false) ? temperature(text(lead, "temperature")) : null,
+                    limit(text(j, "summary"), 1000),
                     chat.totalTokens(),
                     chunksUsed);
         } catch (Exception e) {
@@ -107,6 +119,16 @@ public class AiReplyService {
             if (firstNewline > 0 && lastFence > firstNewline) t = t.substring(firstNewline + 1, lastFence).trim();
         }
         return t;
+    }
+
+    /** Unknown or missing temperatures count as WARM: the model said it is a lead. */
+    static String temperature(String raw) {
+        String t = Lead.normalizeTemperature(raw);
+        return t == null ? Lead.WARM : t;
+    }
+
+    private static String limit(String s, int max) {
+        return s == null || s.length() <= max ? s : s.substring(0, max);
     }
 
     private static String text(JsonNode node, String field) {

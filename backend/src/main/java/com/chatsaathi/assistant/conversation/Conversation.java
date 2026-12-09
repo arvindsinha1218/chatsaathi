@@ -25,6 +25,11 @@ public class Conversation {
     public boolean aiEnabled = true;
     public Instant lastMessageAt;
     public Instant lastInboundAt;
+    /** ISO 639-1 code of the customer's language, as the AI detected it. */
+    public String language;
+    public String lastIntent;
+    /** The AI's rolling memory of this conversation, fed back into later prompts. */
+    public String summary;
     public Instant createdAt = Instant.now();
 
     public boolean serviceWindowOpen(Instant now) {

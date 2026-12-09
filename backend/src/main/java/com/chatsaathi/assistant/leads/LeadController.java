@@ -28,15 +28,18 @@ import java.util.UUID;
 @RequestMapping("/leads")
 public class LeadController {
     private static final String STATUSES = "NEW|CONTACTED|QUALIFIED|CONVERTED|LOST";
+    private static final String TEMPERATURES = "HOT|WARM|COLD";
 
     public record LeadDto(UUID id, UUID contactId, String name, String phoneNumber, String enquiry, String source,
-                          String status, String notes, Instant createdAt, Instant updatedAt) {}
+                          String status, String notes, String temperature, Instant createdAt, Instant updatedAt) {}
 
     public record CreateLeadRequest(@Size(max = 150) String name, @Size(max = 30) String phoneNumber,
-                                    @Size(max = 4000) String enquiry, @Size(max = 4000) String notes) {}
+                                    @Size(max = 4000) String enquiry, @Size(max = 4000) String notes,
+                                    @Pattern(regexp = TEMPERATURES) String temperature) {}
 
     public record UpdateLeadRequest(@Size(max = 150) String name, @Pattern(regexp = STATUSES) String status,
-                                    @Size(max = 4000) String enquiry, @Size(max = 4000) String notes) {}
+                                    @Size(max = 4000) String enquiry, @Size(max = 4000) String notes,
+                                    @Pattern(regexp = TEMPERATURES) String temperature) {}
 
     private final LeadRepository leads;
     private final AuditService audit;
@@ -47,12 +50,16 @@ public class LeadController {
     }
 
     @GetMapping
-    public ApiResponse<List<LeadDto>> list(@RequestParam(required = false) String status) {
+    public ApiResponse<List<LeadDto>> list(@RequestParam(required = false) String status,
+                                           @RequestParam(required = false) String temperature) {
         UUID t = CurrentUser.tenantId();
         List<Lead> result = status == null || status.isBlank()
                 ? leads.findByTenantIdOrderByCreatedAtDesc(t)
                 : leads.findByTenantIdAndStatusOrderByCreatedAtDesc(t, status);
-        return ApiResponse.ok(result.stream().map(LeadController::toDto).toList());
+        String temp = Lead.normalizeTemperature(temperature);
+        return ApiResponse.ok(result.stream()
+                .filter(l -> temp == null || temp.equals(l.temperature))
+                .map(LeadController::toDto).toList());
     }
 
     @PostMapping
@@ -64,6 +71,7 @@ public class LeadController {
         l.phoneNumber = req.phoneNumber();
         l.enquiry = req.enquiry();
         l.notes = req.notes();
+        if (req.temperature() != null) l.temperature = req.temperature();
         l.source = "MANUAL";
         return ApiResponse.ok(toDto(leads.save(l)));
     }
@@ -75,6 +83,7 @@ public class LeadController {
         if (req.status() != null) l.status = req.status();
         if (req.enquiry() != null) l.enquiry = req.enquiry();
         if (req.notes() != null) l.notes = req.notes();
+        if (req.temperature() != null) l.temperature = req.temperature();
         l.updatedAt = Instant.now();
         return ApiResponse.ok(toDto(leads.save(l)));
     }
@@ -82,10 +91,10 @@ public class LeadController {
     @GetMapping(value = "/export", produces = "text/csv")
     public ResponseEntity<byte[]> export() {
         UUID t = CurrentUser.tenantId();
-        StringBuilder sb = new StringBuilder("name,phone_number,enquiry,source,status,notes,created_at\n");
+        StringBuilder sb = new StringBuilder("name,phone_number,enquiry,source,status,temperature,notes,created_at\n");
         for (Lead l : leads.findByTenantIdOrderByCreatedAtDesc(t)) {
             sb.append(csv(l.name)).append(',').append(csv(l.phoneNumber)).append(',').append(csv(l.enquiry)).append(',')
-                    .append(csv(l.source)).append(',').append(csv(l.status)).append(',').append(csv(l.notes)).append(',')
+                    .append(csv(l.source)).append(',').append(csv(l.status)).append(',').append(csv(l.temperature)).append(',').append(csv(l.notes)).append(',')
                     .append(l.createdAt).append('\n');
         }
         audit.log(t, CurrentUser.userId(), "LEADS_EXPORTED", null);
@@ -108,6 +117,6 @@ public class LeadController {
     }
 
     static LeadDto toDto(Lead l) {
-        return new LeadDto(l.id, l.contactId, l.name, l.phoneNumber, l.enquiry, l.source, l.status, l.notes, l.createdAt, l.updatedAt);
+        return new LeadDto(l.id, l.contactId, l.name, l.phoneNumber, l.enquiry, l.source, l.status, l.notes, l.temperature, l.createdAt, l.updatedAt);
     }
 }

@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  ArrowRight, BadgeCheck, BookOpen, Bot, Building2, Check, ChevronDown, Clock, GraduationCap, Hand, Inbox, Plane,
-  ShieldCheck, ShoppingBag, Sparkles, Stethoscope, UserPlus, Utensils, Zap,
+  ArrowRight, BadgeCheck, BookOpen, Bot, Building2, Check, ChevronDown, Clock, Flame, GraduationCap, Hand, Inbox, Languages,
+  MessageSquareText, Plane, ShieldCheck, ShoppingBag, Sparkles, Stethoscope, UserPlus, Utensils, Zap,
 } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { PhoneChat } from '../components/PhoneChat';
@@ -14,6 +14,13 @@ const INDUSTRIES = [
   { icon: Plane, label: 'Travel agencies' },
   { icon: ShoppingBag, label: 'Retail' },
   { icon: Utensils, label: 'Restaurants' },
+];
+
+const AI_BOT_POINTS = [
+  { icon: Sparkles, title: 'Understands free-text questions', text: 'Typos, short forms, Hinglish: customers write the way they talk and still get the right answer.' },
+  { icon: Languages, title: 'Replies in the customer’s language', text: 'Hindi, English, Hinglish or a regional language. The inbox shows which one each customer uses.' },
+  { icon: Flame, title: 'Detects hot leads automatically', text: 'Every lead is marked hot, warm or cold, and your phone buzzes the moment someone is ready to buy.' },
+  { icon: MessageSquareText, title: 'Remembers conversation context', text: 'Keeps a short memory of each customer, so follow-up questions get answers that make sense.' },
 ];
 
 const FEATURES = [
@@ -152,6 +159,41 @@ export default function Landing() {
                 <p className="mt-2 text-[15px] leading-relaxed text-ink-500">{text}</p>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* AI Bot */}
+      <section id="ai-bot" className="scroll-mt-20">
+        <div className="mx-auto max-w-7xl px-4 pb-24 sm:px-6">
+          <div className="relative overflow-hidden rounded-3xl border border-brand-100 bg-brand-50/60 p-6 sm:p-10 lg:p-12">
+            <div className="pointer-events-none absolute -right-32 -top-32 h-80 w-80 rounded-full bg-brand-100/80 blur-3xl" />
+            <div className="relative grid items-center gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+              <div>
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm shadow-brand-900/10"><Bot className="h-5 w-5" /></span>
+                  <div className="text-sm font-bold uppercase tracking-wider text-brand-600">AI Bot</div>
+                </div>
+                <h2 className="mt-5 font-display text-4xl font-bold tracking-tight sm:text-5xl">Smart conversations powered by AI</h2>
+                <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-500">
+                  Let AI understand what your customers ask and reply naturally, in any language. Train it on your business,
+                  capture hot leads and hand over to an agent when needed.
+                </p>
+                <p className="mt-6 inline-flex items-center gap-2 rounded-full border border-brand-200 bg-white px-4 py-2 text-sm text-ink-600">
+                  <BadgeCheck className="h-4 w-4 text-brand-600" />
+                  <span><span className="font-bold text-ink-900">Best for:</span> Support, sales enquiries &amp; FAQs</span>
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {AI_BOT_POINTS.map(({ icon: Icon, title, text }) => (
+                  <div key={title} className="rounded-2xl border border-slate-200/80 bg-white p-5 transition hover:-translate-y-0.5 hover:shadow-lift">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Icon className="h-5 w-5" /></span>
+                    <h3 className="mt-4 text-[16px] font-bold leading-snug">{title}</h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-ink-500">{text}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>

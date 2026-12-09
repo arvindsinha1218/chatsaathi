@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type DragEvent, type FormEvent } from 'react';
 import { BookOpen, Bot, Eye, EyeOff, FileText, HelpCircle, Layers, RefreshCw, SendHorizontal, Sparkles, Trash2, UploadCloud } from 'lucide-react';
+import { languageName } from '../components/aiInsights';
 import { api, timeAgo, type KnowledgeDoc } from '../api';
 import { EmptyState, ErrorNote, PageHeader, Spinner, StatusBadge, SuccessNote } from '../components/ui';
 
@@ -11,6 +12,8 @@ type TestResult = {
   would_hand_over: boolean;
   knowledge_chunks_used: number;
   lead_detected: boolean;
+  language: string | null;
+  lead_temperature: 'HOT' | 'WARM' | 'COLD' | null;
 };
 
 const TYPE_ICON: Record<string, typeof FileText> = { PDF: FileText, FAQ: HelpCircle, TEXT: BookOpen };
@@ -252,7 +255,8 @@ export default function Knowledge() {
                   <div className="rounded-lg bg-white/90 p-2"><div className="text-ink-500">Confidence</div><div className="font-semibold">{Math.round(testResult.confidence * 100)}%</div></div>
                   <div className="rounded-lg bg-white/90 p-2"><div className="text-ink-500">Intent</div><div className="truncate font-semibold">{testResult.intent.replace(/_/g, ' ').toLowerCase()}</div></div>
                   <div className="rounded-lg bg-white/90 p-2"><div className="text-ink-500">Sources used</div><div className="font-semibold">{testResult.knowledge_chunks_used}</div></div>
-                  <div className="rounded-lg bg-white/90 p-2"><div className="text-ink-500">Lead detected</div><div className="font-semibold">{testResult.lead_detected ? 'Yes' : 'No'}</div></div>
+                  <div className="rounded-lg bg-white/90 p-2"><div className="text-ink-500">Lead detected</div><div className="font-semibold">{testResult.lead_detected ? (testResult.lead_temperature ? `Yes · ${testResult.lead_temperature.charAt(0)}${testResult.lead_temperature.slice(1).toLowerCase()}` : 'Yes') : 'No'}</div></div>
+                  <div className="col-span-2 rounded-lg bg-white/90 p-2"><div className="text-ink-500">Language</div><div className="font-semibold">{languageName(testResult.language) ?? 'Not detected'}</div></div>
                 </div>
                 {testResult.would_hand_over && (
                   <div className="rounded-lg border border-saffron-100 bg-saffron-50 p-3 text-xs text-saffron-600">

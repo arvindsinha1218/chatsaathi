@@ -5,6 +5,7 @@ import { api, type AiTestResult } from '../lib/api';
 import { colors } from '../lib/theme';
 import { ErrorNote } from '../components/ui';
 import { ReportReplyLink } from '../components/ReportReply';
+import { languageName } from '../components/aiInsights';
 
 type Turn = { question: string; result?: AiTestResult; error?: string };
 
@@ -56,7 +57,7 @@ export default function Assistant() {
                   <Text style={{ fontSize: 15, color: colors.ink }}>{t.result.reply || '(no reply)'}</Text>
                 </View>
                 <Text style={{ alignSelf: 'flex-end', fontSize: 12, color: colors.inkMuted }}>
-                  Confidence {Math.round(t.result.confidence * 100)}% · {t.result.knowledge_chunks_used} sources{t.result.lead_detected ? ' · lead detected' : ''}
+                  Confidence {Math.round(t.result.confidence * 100)}% · {t.result.knowledge_chunks_used} sources{languageName(t.result.language) ? ` · ${languageName(t.result.language)}` : ''}{t.result.lead_detected ? ` · ${t.result.lead_temperature ? `${t.result.lead_temperature.toLowerCase()} lead` : 'lead detected'}` : ''}
                 </Text>
                 {!!t.result.reply && <ReportReplyLink target={{ question: t.question, answer: t.result.reply }} />}
                 {t.result.would_hand_over && (

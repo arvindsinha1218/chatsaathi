@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowLeft, Bot, Check, CheckCheck, Clock, Hand, Lock, MessageSquareText, Phone, RotateCcw, Search, SendHorizontal, ShieldOff, UserRound, XCircle,
-} from 'lucide-react';
+import { ArrowLeft, Bot, Brain, Check, CheckCheck, Clock, Hand, Lock, MessageSquareText, Phone, RotateCcw, Search, SendHorizontal, ShieldOff, UserRound, XCircle } from 'lucide-react';
+import { intentLabel, LanguageBadge, languageName, TemperatureBadge } from '../components/aiInsights';
 import { api, timeAgo, type Conversation, type Message } from '../api';
 import { useAuth } from '../auth';
 import { Avatar, EmptyState, ErrorNote, StatusBadge } from '../components/ui';
@@ -132,7 +131,11 @@ export default function Inbox() {
                   <span className="shrink-0 text-[11px] text-ink-500">{timeAgo(c.lastMessageAt)}</span>
                 </div>
                 <div className="mt-0.5 truncate text-sm text-ink-500">{c.lastMessagePreview || 'No messages'}</div>
-                <div className="mt-1.5"><StatusBadge status={c.status} /></div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <StatusBadge status={c.status} />
+                  <TemperatureBadge value={c.leadTemperature} />
+                  <LanguageBadge code={c.language} />
+                </div>
               </div>
             </button>
           ))}
@@ -160,6 +163,7 @@ export default function Inbox() {
                 <div className="truncate font-semibold">{name(selected)}</div>
                 <div className="flex items-center gap-1.5 text-xs text-ink-500">
                   {selected.aiEnabled ? <><Bot className="h-3.5 w-3.5 text-brand-600" /> AI is replying</> : <><UserRound className="h-3.5 w-3.5 text-saffron-600" /> Your team is replying</>}
+                  {languageName(selected.language) && <span className="truncate">· {languageName(selected.language)}</span>}
                 </div>
               </div>
               <div className="flex shrink-0 gap-1 sm:gap-2">
@@ -179,6 +183,13 @@ export default function Inbox() {
                 )}
               </div>
             </div>
+
+            {selected.summary && (
+              <div className="flex items-start gap-2 border-b border-brand-100 bg-brand-50/70 px-4 py-2.5 text-xs text-ink-600 xl:hidden">
+                <Brain className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-600" />
+                <p className="line-clamp-2"><span className="font-semibold text-brand-700">AI memory: </span>{selected.summary}</p>
+              </div>
+            )}
 
             <div className="chat-wallpaper flex-1 overflow-y-auto px-4 py-5 sm:px-8">
               <div className="mx-auto max-w-3xl space-y-1.5">
@@ -264,6 +275,21 @@ export default function Inbox() {
             <div className="flex items-center justify-between"><dt className="text-ink-500">AI replies</dt><dd className="font-semibold">{selected.aiEnabled ? 'On' : 'Off'}</dd></div>
             <div className="flex items-center justify-between"><dt className="text-ink-500">Reply window</dt><dd className="font-semibold">{selected.serviceWindowOpen ? 'Open' : 'Closed'}</dd></div>
             <div className="flex items-center justify-between"><dt className="text-ink-500">Last message</dt><dd className="font-semibold">{timeAgo(selected.lastMessageAt)}</dd></div>
+            {selected.language && (
+              <div className="flex items-center justify-between"><dt className="text-ink-500">Language</dt><dd className="font-semibold">{languageName(selected.language)}</dd></div>
+            )}
+            {intentLabel(selected.lastIntent) && (
+              <div className="flex items-center justify-between gap-3"><dt className="shrink-0 text-ink-500">Asking about</dt><dd className="truncate font-semibold">{intentLabel(selected.lastIntent)}</dd></div>
+            )}
+            {selected.leadTemperature && (
+              <div className="flex items-center justify-between"><dt className="text-ink-500">Lead</dt><dd><TemperatureBadge value={selected.leadTemperature} /></dd></div>
+            )}
+            {selected.summary && (
+              <div className="rounded-xl border border-brand-100 bg-brand-50/60 p-3">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-brand-700"><Brain className="h-3.5 w-3.5" /> AI memory</div>
+                <p className="mt-1.5 text-xs leading-relaxed text-ink-600">{selected.summary}</p>
+              </div>
+            )}
             {selected.optInStatus === 'OPTED_OUT' && (
               <div className="flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs text-ink-600">
                 <ShieldOff className="mt-0.5 h-4 w-4 shrink-0" /> Opted out of promotional messages.

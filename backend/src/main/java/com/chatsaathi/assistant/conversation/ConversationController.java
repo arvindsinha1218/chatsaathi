@@ -3,6 +3,7 @@ package com.chatsaathi.assistant.conversation;
 import com.chatsaathi.assistant.auth.CurrentUser;
 import com.chatsaathi.assistant.common.ApiException;
 import com.chatsaathi.assistant.common.ApiResponse;
+import com.chatsaathi.assistant.leads.LeadRepository;
 import com.chatsaathi.assistant.user.AppUserRepository;
 import com.chatsaathi.assistant.whatsapp.WhatsAppAccount;
 import com.chatsaathi.assistant.whatsapp.WhatsAppAccountRepository;
@@ -35,7 +36,8 @@ public class ConversationController {
 
     public record ConversationDto(UUID id, UUID contactId, String contactName, String contactPhone, String optInStatus,
                                   String status, boolean aiEnabled, UUID assignedTo, Instant lastMessageAt,
-                                  String lastMessagePreview, boolean serviceWindowOpen) {}
+                                  String lastMessagePreview, boolean serviceWindowOpen,
+                                  String language, String lastIntent, String summary, String leadTemperature) {}
 
     public record MessageDto(UUID id, String direction, String senderType, String messageType, String content,
                              String deliveryStatus, String errorMessage, Instant createdAt) {}
@@ -54,10 +56,13 @@ public class ConversationController {
     private final AppUserRepository users;
     private final WhatsAppAccountRepository accounts;
     private final OutboundMessageService outbound;
+    private final LeadRepository leads;
 
     public ConversationController(ConversationRepository conversations, ContactRepository contacts,
                                   MessageRepository messages, AppUserRepository users,
-                                  WhatsAppAccountRepository accounts, OutboundMessageService outbound) {
+                                  WhatsAppAccountRepository accounts, OutboundMessageService outbound,
+                                  LeadRepository leads) {
+        this.leads = leads;
         this.conversations = conversations;
         this.contacts = contacts;
         this.messages = messages;
@@ -152,7 +157,10 @@ public class ConversationController {
         return new ConversationDto(c.id, c.contactId,
                 contact == null ? null : contact.name, contact == null ? null : contact.phoneNumber,
                 contact == null ? null : contact.optInStatus,
-                c.status, c.aiEnabled, c.assignedTo, c.lastMessageAt, preview, c.serviceWindowOpen(Instant.now()));
+                c.status, c.aiEnabled, c.assignedTo, c.lastMessageAt, preview, c.serviceWindowOpen(Instant.now()),
+                c.language, c.lastIntent, c.summary,
+                leads.findFirstByTenantIdAndContactIdOrderByCreatedAtDesc(c.tenantId, c.contactId)
+                        .map(l -> l.temperature).orElse(null));
     }
 
     static MessageDto toDto(Message m) {

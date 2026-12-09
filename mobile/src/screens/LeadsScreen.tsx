@@ -6,12 +6,14 @@ import { api, apiText, type Lead } from '../lib/api';
 import { displayPhone, timeAgo } from '../lib/format';
 import { colors, statusStyle } from '../lib/theme';
 import { Avatar, Badge, Button, Chip, Empty, ErrorNote, Field, styles } from '../components/ui';
+import { TEMPERATURES, TemperatureBadge, type Temperature } from '../components/aiInsights';
 
 const STAGES = ['NEW', 'CONTACTED', 'QUALIFIED', 'CONVERTED', 'LOST'];
 
 export default function Leads() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [stage, setStage] = useState('');
+  const [temp, setTemp] = useState<Temperature | ''>('');
   const [picking, setPicking] = useState<Lead | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -30,7 +32,8 @@ export default function Leads() {
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const visible = useMemo(() => (stage ? leads.filter((l) => l.status === stage) : leads), [leads, stage]);
+  const visible = useMemo(() => leads.filter((l) => (!stage || l.status === stage) && (!temp || l.temperature === temp)), [leads, stage, temp]);
+  const hotCount = leads.filter((l) => l.temperature === 'HOT').length;
   const count = (s: string) => leads.filter((l) => l.status === s).length;
 
   const setLeadStage = async (lead: Lead, status: string) => {
@@ -38,6 +41,17 @@ export default function Leads() {
     setLeads((ls) => ls.map((l) => (l.id === lead.id ? { ...l, status } : l))); // optimistic
     try {
       await api(`/leads/${lead.id}`, { method: 'PUT', body: { status } });
+    } catch (e) {
+      setError((e as Error).message);
+      load();
+    }
+  };
+
+  const setLeadTemperature = async (lead: Lead, temperature: Temperature) => {
+    setPicking(null);
+    setLeads((ls) => ls.map((l) => (l.id === lead.id ? { ...l, temperature } : l))); // optimistic
+    try {
+      await api(`/leads/${lead.id}`, { method: 'PUT', body: { temperature } });
     } catch (e) {
       setError((e as Error).message);
       load();
@@ -81,13 +95,18 @@ export default function Leads() {
           <Chip label="All" count={leads.length} active={!stage} onPress={() => setStage('')} />
           {STAGES.map((s) => <Chip key={s} label={statusStyle[s].label} count={count(s)} active={stage === s} onPress={() => setStage(s)} />)}
         </ScrollView>
+        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingBottom: 12 }}>
+          {TEMPERATURES.map((t) => (
+            <Chip key={t.key} label={t.label} count={t.key === 'HOT' ? hotCount : undefined} active={temp === t.key} onPress={() => setTemp(temp === t.key ? '' : t.key)} />
+          ))}
+        </View>
       </View>
       <FlatList
         data={visible}
         keyExtractor={(l) => l.id}
         contentContainerStyle={{ padding: 12, gap: 10 }}
         ListHeaderComponent={<ErrorNote message={error} />}
-        ListEmptyComponent={<Empty icon="person-add-outline" title="No leads here yet" text="The AI saves a lead whenever a customer shows interest in buying, enrolling or booking." />}
+        ListEmptyComponent={<Empty icon="person-add-outline" title="No leads here yet" text="The AI saves a lead whenever a customer shows interest in buying, enrolling or booking, and marks it hot, warm or cold." />}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
         renderItem={({ item: l }) => (
           <View style={{ backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 14, gap: 10 }}>
@@ -103,10 +122,11 @@ export default function Leads() {
               </View>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Pressable onPress={() => setPicking(l)} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }} accessibilityLabel="Change stage">
+              <Pressable onPress={() => setPicking(l)} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }} accessibilityLabel="Change stage or temperature">
                 <Badge status={l.status} />
                 <Ionicons name="chevron-down" size={14} color={colors.inkMuted} />
               </Pressable>
+              <Pressable onPress={() => setPicking(l)} hitSlop={4} accessibilityLabel="Change temperature"><TemperatureBadge value={l.temperature} /></Pressable>
               {l.source === 'WHATSAPP_AI' && <Text style={{ fontSize: 12, color: colors.brand, fontWeight: '600' }}>✦ AI</Text>}
               <View style={{ flex: 1 }} />
               {l.phoneNumber ? (
@@ -156,6 +176,16 @@ export default function Leads() {
                 {picking?.status === s && <Ionicons name="checkmark" size={20} color={colors.brand} />}
               </Pressable>
             ))}
+            <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink, marginTop: 10, marginBottom: 4 }}>How ready to buy?</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {TEMPERATURES.map((t) => (
+                <Pressable key={t.key} onPress={() => picking && setLeadTemperature(picking, t.key)}
+                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 10, borderRadius: 12, backgroundColor: t.bg, borderWidth: 2, borderColor: picking?.temperature === t.key ? t.fg : 'transparent' }}>
+                  <Ionicons name={t.icon} size={15} color={t.fg} />
+                  <Text style={{ fontWeight: '700', color: t.fg }}>{t.label}</Text>
+                </Pressable>
+              ))}
+            </View>
           </Pressable>
         </Pressable>
       </Modal>

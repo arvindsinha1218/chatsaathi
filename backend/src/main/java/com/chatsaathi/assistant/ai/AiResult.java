@@ -9,6 +9,10 @@ public record AiResult(
         boolean isLead,
         String leadName,
         String leadEnquiry,
+        /* HOT | WARM | COLD when isLead, else null. */
+        String leadTemperature,
+        /* The model's updated memory of the conversation, or null. */
+        String summary,
         int tokensUsed,
         int knowledgeChunksUsed) {
 
@@ -22,6 +26,6 @@ public record AiResult(
     }
 
     public static AiResult handover(int tokens) {
-        return new AiResult(null, "UNKNOWN", 0, true, null, false, null, null, tokens, 0);
+        return new AiResult(null, "UNKNOWN", 0, true, null, false, null, null, null, null, tokens, 0);
     }
 }

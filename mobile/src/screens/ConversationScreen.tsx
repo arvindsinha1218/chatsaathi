@@ -10,6 +10,7 @@ import { clockTime, displayPhone } from '../lib/format';
 import { colors } from '../lib/theme';
 import { ErrorNote } from '../components/ui';
 import { ReportReplyLink } from '../components/ReportReply';
+import { intentLabel, languageName, TemperatureBadge } from '../components/aiInsights';
 
 function Ticks({ status }: { status: string | null }) {
   if (status === 'READ') return <Ionicons name="checkmark-done" size={14} color="#0ea5e9" />;
@@ -49,6 +50,7 @@ export default function ConversationScreen() {
   const [reply, setReply] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
   const listRef = useRef<FlatList<Message>>(null);
 
   const load = useCallback(async () => {
@@ -111,12 +113,29 @@ export default function ConversationScreen() {
         {conv && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}>
             <Ionicons name={conv.aiEnabled ? 'sparkles' : 'person'} size={14} color={conv.aiEnabled ? colors.brand : '#b45309'} />
-            <Text style={{ flex: 1, fontSize: 13, color: colors.inkMuted }}>{conv.aiEnabled ? 'AI is replying' : 'Your team is replying'} · {displayPhone(conv.contactPhone)}</Text>
+            <Text style={{ flex: 1, fontSize: 13, color: colors.inkMuted }} numberOfLines={1}>
+              {conv.aiEnabled ? 'AI is replying' : 'Your team is replying'} · {displayPhone(conv.contactPhone)}{languageName(conv.language) ? ` · ${languageName(conv.language)}` : ''}
+            </Text>
             {conv.status !== 'CLOSED'
               ? <Pressable onPress={() => act(() => api(`/conversations/${id}/status`, { method: 'PUT', body: { status: 'CLOSED' } }))} hitSlop={8}><Text style={{ fontSize: 13, fontWeight: '600', color: colors.inkMuted }}>Close</Text></Pressable>
               : <Pressable onPress={() => act(() => api(`/conversations/${id}/status`, { method: 'PUT', body: { status: 'OPEN' } }))} hitSlop={8}><Text style={{ fontSize: 13, fontWeight: '600', color: colors.brand }}>Reopen</Text></Pressable>}
           </View>
         )}
+        {conv && (conv.summary || conv.leadTemperature || intentLabel(conv.lastIntent)) ? (
+          <Pressable onPress={() => setMemoryOpen((v) => !v)} accessibilityLabel="What the AI remembers"
+            style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.brandSoft, borderBottomWidth: 1, borderBottomColor: colors.brandBorder }}>
+            <Ionicons name="bulb-outline" size={15} color={colors.brand} style={{ marginTop: 1 }} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.brand }}>AI memory</Text>
+                <TemperatureBadge value={conv.leadTemperature} />
+                {intentLabel(conv.lastIntent) ? <Text style={{ fontSize: 12, color: colors.inkMuted }}>· {intentLabel(conv.lastIntent)}</Text> : null}
+              </View>
+              {conv.summary ? <Text style={{ fontSize: 13, color: colors.ink, lineHeight: 18 }} numberOfLines={memoryOpen ? undefined : 2}>{conv.summary}</Text> : null}
+            </View>
+            {conv.summary ? <Ionicons name={memoryOpen ? 'chevron-up' : 'chevron-down'} size={14} color={colors.inkMuted} style={{ marginTop: 2 }} /> : null}
+          </Pressable>
+        ) : null}
         {error ? <View style={{ padding: 12, paddingBottom: 0 }}><ErrorNote message={error} /></View> : null}
         <FlatList ref={listRef} data={messages} keyExtractor={(m) => m.id} renderItem={({ item }) => <Bubble m={item} />}
           contentContainerStyle={{ padding: 12 }} onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })} />

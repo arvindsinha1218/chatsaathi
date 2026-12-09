@@ -142,7 +142,7 @@ public class InboundMessageService {
 
         AiResult result;
         try {
-            result = ai.generateReply(tenantId, conv.id, in.id, text, settings);
+            result = ai.generateReply(tenantId, conv.id, in.id, text, settings, conv.summary);
         } catch (Exception e) {
             log.error("AI reply failed for conversation {}", conv.id, e);
             handover(conv, contact, account, settings, text);
@@ -150,6 +150,7 @@ public class InboundMessageService {
         }
         usage.record(tenantId, UsageRecord.AI_REPLY, 1);
         usage.record(tenantId, UsageRecord.AI_TOKENS, result.tokensUsed());
+        rememberInsights(conv, result);
         captureLead(tenantId, contact, text, result);
 
         if (result.needsHuman(settings.confidenceThreshold)) {
@@ -181,8 +182,24 @@ public class InboundMessageService {
         return "+" + c.phoneNumber;
     }
 
+    /** Keeps what the AI understood (language, intent, memory) on the conversation for the inbox and later replies. */
+    private void rememberInsights(Conversation conv, AiResult r) {
+        String language = r.language() != null && r.language().length() <= 10 ? r.language().toLowerCase(Locale.ROOT) : null;
+        String intent = r.intent() != null && !"UNKNOWN".equals(r.intent()) && r.intent().length() <= 40 ? r.intent() : null;
+        if (language == null && intent == null && r.summary() == null) return;
+        conversations.updateInsights(conv.id, language, intent, r.summary());
+    }
+
+    static int heat(String temperature) {
+        if (Lead.HOT.equals(temperature)) return 3;
+        if (Lead.WARM.equals(temperature)) return 2;
+        if (Lead.COLD.equals(temperature)) return 1;
+        return 0;
+    }
+
     private void captureLead(UUID tenantId, Contact contact, String text, AiResult r) {
         if (!r.isLead()) return;
+        String temperature = r.leadTemperature() != null ? r.leadTemperature() : Lead.WARM;
         Lead lead = leads.findFirstByTenantIdAndContactIdOrderByCreatedAtDesc(tenantId, contact.id).orElse(null);
         boolean isNew = lead == null;
         if (isNew) {
@@ -192,15 +209,23 @@ public class InboundMessageService {
             lead.phoneNumber = contact.phoneNumber;
             lead.source = "WHATSAPP_AI";
             lead.enquiry = r.leadEnquiry() != null ? r.leadEnquiry() : text;
+            lead.temperature = temperature;
         } else if (r.leadEnquiry() != null && (lead.enquiry == null || lead.enquiry.isBlank())) {
             lead.enquiry = r.leadEnquiry();
+        }
+        // The AI only ever warms a lead up; cooling one down is left to the team.
+        boolean turnedHot = false;
+        if (!isNew && heat(temperature) > heat(lead.temperature)) {
+            turnedHot = Lead.HOT.equals(temperature);
+            lead.temperature = temperature;
         }
         if (lead.name == null) lead.name = r.leadName() != null ? r.leadName() : contact.name;
         lead.updatedAt = Instant.now();
         leads.save(lead);
-        if (isNew) {
+        if (isNew || turnedHot) {
             String who = lead.name != null && !lead.name.isBlank() ? lead.name.strip() : displayName(contact);
-            push.notifyTenant(tenantId, new PushService.Notification("New lead: " + who, lead.enquiry,
+            String title = (Lead.HOT.equals(lead.temperature) ? "Hot lead: " : "New lead: ") + who;
+            push.notifyTenant(tenantId, new PushService.Notification(title, lead.enquiry,
                     Map.of("type", "lead", "leadId", String.valueOf(lead.id)), "lead-" + lead.id));
         }
     }

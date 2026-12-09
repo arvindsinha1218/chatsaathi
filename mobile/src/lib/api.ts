@@ -147,6 +147,13 @@ export type Conversation = {
   lastMessageAt: string | null;
   lastMessagePreview: string;
   serviceWindowOpen: boolean;
+  /** ISO 639-1 code of the customer's language, as the AI detected it. */
+  language: string | null;
+  lastIntent: string | null;
+  /** The AI's short memory of this conversation. */
+  summary: string | null;
+  /** Temperature of this contact's latest lead, if any. */
+  leadTemperature: 'HOT' | 'WARM' | 'COLD' | null;
 };
 
 export type Message = {
@@ -169,6 +176,7 @@ export type Lead = {
   source: string | null;
   status: string;
   notes: string | null;
+  temperature: 'HOT' | 'WARM' | 'COLD';
   createdAt: string;
 };
 
@@ -180,6 +188,8 @@ export type AiTestResult = {
   would_hand_over: boolean;
   knowledge_chunks_used: number;
   lead_detected: boolean;
+  language: string | null;
+  lead_temperature: 'HOT' | 'WARM' | 'COLD' | null;
 };
 
 export type KnowledgeDoc = {

@@ -31,7 +31,9 @@ public class AiController {
                                @JsonProperty("handover_required") boolean handoverRequired,
                                @JsonProperty("would_hand_over") boolean wouldHandOver,
                                @JsonProperty("knowledge_chunks_used") int knowledgeChunksUsed,
-                               @JsonProperty("lead_detected") boolean leadDetected) {}
+                               @JsonProperty("lead_detected") boolean leadDetected,
+                               String language,
+                               @JsonProperty("lead_temperature") String leadTemperature) {}
 
     public record StatusResponse(String provider, String model, boolean configured) {}
 
@@ -64,6 +66,6 @@ public class AiController {
         usage.record(t, UsageRecord.AI_REPLY, 1);
         usage.record(t, UsageRecord.AI_TOKENS, r.tokensUsed());
         return ApiResponse.ok(new TestResponse(r.reply(), r.intent(), r.confidence(), r.handoverRequired(),
-                r.needsHuman(settings.confidenceThreshold), r.knowledgeChunksUsed(), r.isLead()));
+                r.needsHuman(settings.confidenceThreshold), r.knowledgeChunksUsed(), r.isLead(), r.language(), r.leadTemperature()));
     }
 }

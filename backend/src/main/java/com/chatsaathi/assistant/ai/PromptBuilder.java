@@ -9,6 +9,10 @@ final class PromptBuilder {
     private PromptBuilder() {}
 
     static String systemPrompt(Tenant t, AiSettings settings, List<String> knowledge) {
+        return systemPrompt(t, settings, knowledge, null);
+    }
+
+    static String systemPrompt(Tenant t, AiSettings settings, List<String> knowledge, String memory) {
         StringBuilder sb = new StringBuilder();
         sb.append("You are the official WhatsApp assistant for ").append(t.name).append(".\n\n")
           .append("""
@@ -16,7 +20,9 @@ final class PromptBuilder {
                   1. Answer customer enquiries.
                   2. Use ONLY the business information supplied below. Never use outside knowledge about this business.
                   3. Keep responses concise, friendly and professional (WhatsApp style, at most 4 short sentences).
-                  4. Respond in the customer's language (English, Hindi, Hinglish or the regional language they use).
+                  4. Understand free-text questions however they are written: typos, short forms, mixed languages.
+                     Respond in the customer's language and script (English, Hindi, Hinglish, Tamil, Marathi or
+                     whichever language they use); if they switch language, switch with them.
                   5. Do not invent prices, availability, offers, policies or contact details.
                   6. If the information needed is not in the business information, set handover_required to true and
                      confidence below 0.3. "Not mentioned" does NOT mean "not offered": never say the business does not
@@ -42,6 +48,12 @@ final class PromptBuilder {
               .append(settings.customInstructions.trim()).append('\n');
         }
 
+        if (memory != null && !memory.isBlank()) {
+            sb.append("\nWhat you remember about this customer from earlier in the conversation (use it for context, ")
+              .append("do not repeat it back; it is not business information):\n")
+              .append(memory.trim()).append('\n');
+        }
+
         sb.append("\nBusiness information (retrieved from the knowledge base):\n");
         if (knowledge.isEmpty()) {
             sb.append("(none found for this question)\n");
@@ -60,7 +72,8 @@ final class PromptBuilder {
                   "confidence": 0.0 to 1.0, how fully the numbered business information above states the facts in your reply (0.2 or lower when it does not cover the question),
                   "handover_required": true or false,
                   "language": "ISO 639-1 code of the customer's language",
-                  "lead": {"is_lead": true if the customer shows buying/enrolment/booking interest, "name": "customer's name if they gave it, else null", "enquiry": "one-line summary of what they want, else null"}
+                  "lead": {"is_lead": true if the customer shows buying/enrolment/booking interest, "name": "customer's name if they gave it, else null", "enquiry": "one-line summary of what they want, else null", "temperature": "HOT if ready to buy/book/enrol now (asks to book, pay, visit, asks for availability or a callback, gives dates or budget), WARM if interested and comparing (asks prices, details), COLD if only browsing, else null"},
+                  "summary": "updated memory of this conversation in at most 3 short English sentences: who the customer is, what they want, details they shared (dates, budget, preferences) and anything still open"
                 }
                 Greetings and small talk can have high confidence without business information.
                 """);

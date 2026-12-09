@@ -18,10 +18,12 @@ public class RetentionJob {
 
     private final TenantRepository tenants;
     private final MessageRepository messages;
+    private final ConversationRepository conversations;
 
-    public RetentionJob(TenantRepository tenants, MessageRepository messages) {
+    public RetentionJob(TenantRepository tenants, MessageRepository messages, ConversationRepository conversations) {
         this.tenants = tenants;
         this.messages = messages;
+        this.conversations = conversations;
     }
 
     @Scheduled(cron = "0 30 2 * * *", zone = "Asia/Kolkata")
@@ -30,6 +32,7 @@ public class RetentionJob {
             Instant cutoff = Instant.now().minus(Duration.ofDays(t.messageRetentionDays));
             int deleted = TenantContext.callAs(t.id, () -> messages.deleteOlderThan(t.id, cutoff));
             if (deleted > 0) log.info("Retention: deleted {} messages for tenant {}", deleted, t.id);
+            TenantContext.callAs(t.id, () -> conversations.clearSummariesOlderThan(t.id, cutoff));
         }
     }
 }

@@ -24,12 +24,12 @@ class MessageRulesTest {
 
     @Test
     void lowConfidenceOrHandoverGoesToHuman() {
-        AiResult confident = new AiResult("Fees start at Rs 500.", "PRICING_ENQUIRY", 0.9, false, "en", false, null, null, 100, 3);
+        AiResult confident = new AiResult("Fees start at Rs 500.", "PRICING_ENQUIRY", 0.9, false, "en", false, null, null, null, null, 100, 3);
         assertFalse(confident.needsHuman(0.6));
-        assertTrue(new AiResult("Maybe Rs 400?", "PRICING_ENQUIRY", 0.4, false, "en", false, null, null, 100, 0).needsHuman(0.6));
-        assertTrue(new AiResult("Sure", "HUMAN_REQUEST", 0.95, false, "en", false, null, null, 100, 0).needsHuman(0.6));
-        assertTrue(new AiResult("", "GREETING", 0.95, false, "en", false, null, null, 100, 0).needsHuman(0.6));
-        assertTrue(new AiResult("ok", "OTHER", 0.95, true, "en", false, null, null, 100, 0).needsHuman(0.6));
+        assertTrue(new AiResult("Maybe Rs 400?", "PRICING_ENQUIRY", 0.4, false, "en", false, null, null, null, null, 100, 0).needsHuman(0.6));
+        assertTrue(new AiResult("Sure", "HUMAN_REQUEST", 0.95, false, "en", false, null, null, null, null, 100, 0).needsHuman(0.6));
+        assertTrue(new AiResult("", "GREETING", 0.95, false, "en", false, null, null, null, null, 100, 0).needsHuman(0.6));
+        assertTrue(new AiResult("ok", "OTHER", 0.95, true, "en", false, null, null, null, null, 100, 0).needsHuman(0.6));
     }
 
     @Test

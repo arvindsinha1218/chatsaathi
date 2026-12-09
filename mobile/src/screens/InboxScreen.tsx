@@ -7,6 +7,7 @@ import { api, type Conversation } from '../lib/api';
 import { timeAgo } from '../lib/format';
 import { colors } from '../lib/theme';
 import { Avatar, Badge, Chip, Empty, ErrorNote, styles } from '../components/ui';
+import { LanguageBadge, TemperatureBadge } from '../components/aiInsights';
 
 const FILTERS = [
   { value: '', label: 'All' },
@@ -72,7 +73,11 @@ export default function Inbox() {
                 <Text style={{ fontSize: 12, color: colors.inkMuted }}>{timeAgo(c.lastMessageAt)}</Text>
               </View>
               <Text style={styles.muted} numberOfLines={1}>{c.lastMessagePreview || 'No messages'}</Text>
-              <View style={{ marginTop: 3 }}><Badge status={c.status} /></View>
+              <View style={{ marginTop: 3, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                <Badge status={c.status} />
+                <TemperatureBadge value={c.leadTemperature} />
+                <LanguageBadge code={c.language} />
+              </View>
             </View>
           </Pressable>
         )}
