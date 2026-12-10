@@ -46,9 +46,7 @@ const SAFEGUARDS = [
 ];
 
 const PLANS = [
-  { name: 'Starter', price: '999', blurb: 'For a single owner getting started', features: ['1 WhatsApp number', '1 team member', '500 AI replies / month', 'FAQ & text knowledge base', 'Lead capture & handover'] },
-  { name: 'Growth', price: '2,499', blurb: 'For growing teams with more enquiries', features: ['1 WhatsApp number', '3 team members', '2,000 AI replies / month', 'PDF knowledge base', 'Team inbox & dashboard'], highlight: true },
-  { name: 'Business Pro', price: '4,999', blurb: 'For busy businesses and branches', features: ['2 WhatsApp numbers', '10 team members', '5,000 AI replies / month', 'Advanced analytics', 'Priority support'] },
+  { name: 'Standard', price: '99', blurb: 'Everything you need to answer WhatsApp enquiries with AI', features: ['1 WhatsApp number', '3 team members', '1,000 AI replies / month', 'PDF, FAQ & text knowledge base', 'Hot-lead detection & handover', 'Team inbox & dashboard'], highlight: true },
 ];
 
 const FAQS = [
@@ -56,7 +54,7 @@ const FAQS = [
   { q: 'What happens when the AI does not know the answer?', a: 'It tells the customer that your team will reply, and the conversation appears in your inbox marked “Needs team”. It does not guess.' },
   { q: 'Does it understand Hindi and Hinglish?', a: 'Yes. The assistant replies in the language the customer writes in, including Hindi, Hinglish and major regional languages.' },
   { q: 'Are WhatsApp charges included?', a: 'Plan prices cover ChatSaathi. Meta’s own WhatsApp conversation charges, GST and usage beyond your plan are billed separately.' },
-  { q: 'Can I try it before paying?', a: 'Every account starts with a 14-day free trial of the Growth plan. No card is needed to start.' },
+  { q: 'Can I try it before paying?', a: 'Every account starts with a 14-day free trial. After that it’s ₹99 a month. No card is needed to start.' },
 ];
 
 export default function Landing() {
@@ -243,13 +241,13 @@ export default function Landing() {
         <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
           <div className="mx-auto max-w-2xl text-center">
             <div className="text-sm font-bold uppercase tracking-wider text-brand-600">Pricing</div>
-            <h2 className="mt-3 font-display text-4xl font-bold tracking-tight sm:text-5xl">Simple monthly plans</h2>
-            <p className="mt-4 text-ink-500">Start with a 14-day free trial of Growth. Cancel any time.</p>
+            <h2 className="mt-3 font-display text-4xl font-bold tracking-tight sm:text-5xl">One simple plan</h2>
+            <p className="mt-4 text-ink-500">All features for ₹99 a month. Start with a 14-day free trial and cancel any time.</p>
           </div>
-          <div className="mt-14 grid gap-6 lg:grid-cols-3">
+          <div className="mx-auto mt-14 grid max-w-md gap-6">
             {PLANS.map((p) => (
               <div key={p.name} className={`relative flex flex-col rounded-3xl p-8 ${p.highlight ? 'bg-ink-950 text-white shadow-lift' : 'border border-slate-200 bg-white'}`}>
-                {p.highlight && <span className="chip absolute right-6 top-6 bg-saffron-400 text-ink-950"><Sparkles className="h-3 w-3" /> Most popular</span>}
+                {p.highlight && <span className="chip absolute right-6 top-6 bg-saffron-400 text-ink-950"><Sparkles className="h-3 w-3" /> All features</span>}
                 <div className="text-lg font-bold">{p.name}</div>
                 <p className={`mt-1 text-sm ${p.highlight ? 'text-slate-400' : 'text-ink-500'}`}>{p.blurb}</p>
                 <div className="mt-6 flex items-baseline gap-1">

@@ -121,11 +121,11 @@ class AdminTest {
     @Test
     void manualPlanChangeAddsSubscriptionEndingThatDay() {
         LocalDate until = LocalDate.now().plusDays(30);
-        controller.setSubscription(tenantId, new AdminController.SubscriptionRequest(Plan.BUSINESS_PRO, "ACTIVE", until, "Paid by UPI"));
+        controller.setSubscription(tenantId, new AdminController.SubscriptionRequest(Plan.STANDARD, "ACTIVE", until, "Paid by UPI"));
         ArgumentCaptor<Subscription> saved = ArgumentCaptor.forClass(Subscription.class);
         verify(subscriptions).save(saved.capture());
         Subscription s = saved.getValue();
-        assertEquals("BUSINESS_PRO", s.plan);
+        assertEquals("STANDARD", s.plan);
         assertEquals("ACTIVE", s.status);
         assertTrue(s.isUsable(Instant.now()));
         assertEquals(until, LocalDate.ofInstant(s.currentPeriodEnd, java.time.ZoneId.of("Asia/Kolkata")));
@@ -134,8 +134,8 @@ class AdminTest {
     @Test
     void planChangeNeedsFutureEndDateUnlessCancelled() {
         assertThrows(ApiException.class, () -> controller.setSubscription(tenantId,
-                new AdminController.SubscriptionRequest(Plan.GROWTH, "ACTIVE", LocalDate.now().minusDays(1), null)));
-        controller.setSubscription(tenantId, new AdminController.SubscriptionRequest(Plan.GROWTH, "CANCELLED", null, null));
+                new AdminController.SubscriptionRequest(Plan.STANDARD, "ACTIVE", LocalDate.now().minusDays(1), null)));
+        controller.setSubscription(tenantId, new AdminController.SubscriptionRequest(Plan.STANDARD, "CANCELLED", null, null));
         ArgumentCaptor<Subscription> saved = ArgumentCaptor.forClass(Subscription.class);
         verify(subscriptions).save(saved.capture());
         assertFalse(saved.getValue().isUsable(Instant.now().plusSeconds(1)));

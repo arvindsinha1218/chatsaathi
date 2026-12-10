@@ -44,7 +44,7 @@ export default function Register() {
   return (
     <AuthShell
       title="Start your free trial"
-      subtitle="14 days of the Growth plan. No card required."
+      subtitle="14 days free, then ₹99/month. No card required."
       footer={<>Already have an account? <Link to="/login" className="font-semibold text-brand-700 hover:underline">Log in</Link></>}
     >
       <form onSubmit={submit} className="space-y-4">

@@ -163,7 +163,7 @@ export default function KnowledgeScreen() {
               style={{ borderWidth: 2, borderStyle: 'dashed', borderColor: file ? colors.brand : colors.border, borderRadius: 16, padding: 24, alignItems: 'center', backgroundColor: file ? colors.brandSoft : colors.card }}>
               <Ionicons name={file ? 'document-attach' : 'cloud-upload-outline'} size={34} color={colors.brand} />
               <Text style={{ marginTop: 8, fontWeight: '700', color: colors.ink, textAlign: 'center' }}>{file ? file.name : 'Tap to choose a file'}</Text>
-              <Text style={{ marginTop: 4, fontSize: 12, color: colors.inkMuted, textAlign: 'center' }}>PDF (Growth plan and above), TXT, MD or CSV · up to 10 MB</Text>
+              <Text style={{ marginTop: 4, fontSize: 12, color: colors.inkMuted, textAlign: 'center' }}>PDF, TXT, MD or CSV · up to 10 MB</Text>
             </Pressable>
           )}
           <Button title="Add to knowledge base" onPress={add} loading={busy} disabled={tab === 'file' && !file} />

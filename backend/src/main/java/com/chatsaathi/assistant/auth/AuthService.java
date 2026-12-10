@@ -86,7 +86,7 @@ public class AuthService {
 
         Subscription trial = new Subscription();
         trial.tenantId = tenant.id;
-        trial.plan = Plan.GROWTH.name();
+        trial.plan = Plan.STANDARD.name();
         trial.status = Subscription.TRIAL;
         trial.currentPeriodStart = Instant.now();
         trial.currentPeriodEnd = Instant.now().plus(TRIAL_LENGTH);

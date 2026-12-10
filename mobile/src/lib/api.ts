@@ -68,7 +68,7 @@ export async function checkReferral(code: string): Promise<string | null> {
   return json.data.businessName as string;
 }
 
-/** Creates the business and its owner account (14-day Growth trial) and signs in. */
+/** Creates the business and its owner account (14-day free trial) and signs in. */
 export async function signUp(form: SignUpForm): Promise<AuthResponse> {
   const r = await post('/auth/mobile/register', form);
   if (!r.ok || !r.json?.success) throw new Error(r.json?.error || `Sign-up failed (${r.status})`);

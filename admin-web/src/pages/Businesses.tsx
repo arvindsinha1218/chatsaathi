@@ -11,7 +11,7 @@ export function subscriptionState(t: Pick<AdminTenantRow, 'subscriptionStatus' |
   return t.subscriptionUsable ? t.subscriptionStatus : 'EXPIRED';
 }
 
-const PLAN_NAMES: Record<string, string> = { STARTER: 'Starter', GROWTH: 'Growth', BUSINESS_PRO: 'Business Pro' };
+const PLAN_NAMES: Record<string, string> = { STANDARD: 'Standard' };
 export const planName = (code: string | null) => (code ? PLAN_NAMES[code] ?? code : '—');
 
 const FILTERS = [

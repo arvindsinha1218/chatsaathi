@@ -2,7 +2,7 @@
 
 A plain React Native app (React Native CLI 0.88, `android/` and `ios/` projects included) for business owners and their team:
 
-- **Sign up:** create a business with a 14-day Growth trial (optional referral code).
+- **Sign up:** create a business with a 14-day free trial (optional referral code).
 - **Home:** today's numbers, a 14-day activity chart, the set-up checklist and trial reminders.
 - **Inbox:** read conversations, reply, take over from the AI or hand back.
 - **Leads:** change stage, call or WhatsApp the customer, add a lead, export CSV.

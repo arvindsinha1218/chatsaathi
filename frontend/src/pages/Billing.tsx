@@ -32,7 +32,7 @@ export default function Billing() {
 
   return (
     <div>
-      <PageHeader title="Usage & Billing" subtitle="Your plan, this month’s usage and available upgrades." />
+      <PageHeader title="Usage & Billing" subtitle="Your plan and this month’s usage." />
       <ErrorNote message={error} />
       <SuccessNote message={notice} />
 
@@ -86,14 +86,14 @@ export default function Billing() {
         </div>
       </div>
 
-      <h2 className="mb-4 mt-10 font-display text-xl font-bold">Plans</h2>
-      <div className="grid gap-5 md:grid-cols-3">
+      <h2 className="mb-4 mt-10 font-display text-xl font-bold">Plan</h2>
+      <div className="grid max-w-md gap-5">
         {plans.map((p) => {
           const current = sub?.plan === p.code;
-          const featured = p.code === 'GROWTH';
+          const featured = true;
           return (
             <div key={p.code} className={`relative flex flex-col rounded-2xl bg-white p-6 ${featured ? 'border-2 border-brand-500 shadow-lift' : 'border border-slate-200 shadow-soft'}`}>
-              {featured && <span className="chip absolute -top-3 left-6 bg-brand-600 text-white"><Sparkles className="h-3 w-3" /> Recommended</span>}
+              {featured && <span className="chip absolute -top-3 left-6 bg-brand-600 text-white"><Sparkles className="h-3 w-3" /> All features included</span>}
               <div className="flex items-center justify-between">
                 <div className="text-lg font-bold">{p.name}</div>
                 {current && <span className="chip bg-slate-100 text-ink-600">Current</span>}
@@ -113,13 +113,15 @@ export default function Billing() {
                   <li key={f} className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-brand-600" /> {f}</li>
                 ))}
               </ul>
-              <button
-                className={`mt-6 w-full py-3 ${featured ? 'btn-primary' : 'btn-secondary'}`}
-                disabled={current && sub?.status === 'ACTIVE'}
-                onClick={() => choose(p.code)}
-              >
-                {current ? (sub?.status === 'ACTIVE' ? 'Current plan' : 'Subscribe') : `Choose ${p.name}`}
-              </button>
+              {current && sub?.status === 'ACTIVE' ? (
+                <div className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">
+                  <Check className="h-4 w-4" /> You’re subscribed · renews on {new Date(sub.currentPeriodEnd).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                </div>
+              ) : (
+                <button className={`mt-6 w-full py-3 ${featured ? 'btn-primary' : 'btn-secondary'}`} onClick={() => choose(p.code)}>
+                  Subscribe for {rupees(p.monthlyPricePaise)}/month
+                </button>
+              )}
             </div>
           );
         })}

@@ -1,10 +1,8 @@
 package com.chatsaathi.assistant.billing;
 
-/** Launch prices in paise, excluding GST, Meta messaging charges and overages. */
+/** The single subscription plan. Price in paise, excluding GST, Meta messaging charges and overages. */
 public enum Plan {
-    STARTER("Starter", 99_900, 1, 1, 500, false),
-    GROWTH("Growth", 249_900, 3, 1, 2_000, true),
-    BUSINESS_PRO("Business Pro", 499_900, 10, 2, 5_000, true);
+    STANDARD("Standard", 9_900, 3, 1, 1_000, true);
 
     public final String displayName;
     public final long monthlyPricePaise;

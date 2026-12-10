@@ -21,7 +21,7 @@ export default function AdminBusinessDetail() {
   const [confirm, setConfirm] = useState<string | null>(null); // which action is awaiting confirmation
   const [reason, setReason] = useState('');
   const [tempPassword, setTempPassword] = useState<{ email: string; password: string } | null>(null);
-  const [sub, setSub] = useState({ plan: 'GROWTH', status: 'ACTIVE', periodEnd: inDays(30), note: '' });
+  const [sub, setSub] = useState({ plan: 'STANDARD', status: 'ACTIVE', periodEnd: inDays(30), note: '' });
   const [conn, setConn] = useState({ wabaId: '', phoneNumberId: '', accessToken: '' });
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -259,7 +259,7 @@ export default function AdminBusinessDetail() {
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="label" htmlFor="s-plan">Plan</label>
                   <select id="s-plan" className="input" value={sub.plan} onChange={(e) => setSub({ ...sub, plan: e.target.value })}>
-                    <option value="STARTER">Starter</option><option value="GROWTH">Growth</option><option value="BUSINESS_PRO">Business Pro</option>
+                    <option value="STANDARD">Standard (₹99/month)</option>
                   </select></div>
                 <div><label className="label" htmlFor="s-status">Status</label>
                   <select id="s-status" className="input" value={sub.status} onChange={(e) => setSub({ ...sub, status: e.target.value })}>
@@ -277,7 +277,7 @@ export default function AdminBusinessDetail() {
                 </div>
               )}
               <div><label className="label" htmlFor="s-note">Note</label>
-                <input id="s-note" className="input" placeholder="e.g. Paid ₹2,499 by UPI, ref 4821" value={sub.note} onChange={(e) => setSub({ ...sub, note: e.target.value })} /></div>
+                <input id="s-note" className="input" placeholder="e.g. Paid ₹99 by UPI, ref 4821" value={sub.note} onChange={(e) => setSub({ ...sub, note: e.target.value })} /></div>
               <button className="btn-primary w-full" disabled={busy === 'sub'}>{busy === 'sub' ? <Spinner /> : 'Save subscription'}</button>
             </form>
 

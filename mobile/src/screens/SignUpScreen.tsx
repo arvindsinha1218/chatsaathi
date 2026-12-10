@@ -53,7 +53,7 @@ export default function SignUpScreen() {
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24 }} keyboardShouldPersistTaps="handled">
           <View style={{ marginBottom: 20 }}>
             <Text style={{ fontSize: 26, fontWeight: '800', color: '#fff' }}>Start your free trial</Text>
-            <Text style={{ marginTop: 6, color: '#9fb6ad', fontSize: 14 }}>14 days of the Growth plan. No card required.</Text>
+            <Text style={{ marginTop: 6, color: '#9fb6ad', fontSize: 14 }}>14 days free, then ₹99/month. No card required.</Text>
           </View>
 
           <View style={{ backgroundColor: colors.card, borderRadius: 20, padding: 20, gap: 14 }}>

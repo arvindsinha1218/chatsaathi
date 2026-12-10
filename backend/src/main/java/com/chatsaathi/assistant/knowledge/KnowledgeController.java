@@ -67,7 +67,7 @@ public class KnowledgeController {
             default -> throw ApiException.badRequest("Only PDF, TXT, MD and CSV files are supported");
         };
         if ("PDF".equals(sourceType) && !plan(t).pdfKnowledgeBase) {
-            throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "PDF knowledge base is available on the Growth plan and above");
+            throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "PDF knowledge base is not included in your plan");
         }
         byte[] data = file.getBytes();
         if ("PDF".equals(sourceType) && !startsWith(data, "%PDF")) throw ApiException.badRequest("File is not a valid PDF");

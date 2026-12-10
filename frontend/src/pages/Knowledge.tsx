@@ -171,7 +171,7 @@ export default function Knowledge() {
               >
                 <UploadCloud className="h-9 w-9 text-brand-500" />
                 <div className="mt-3 font-semibold">{file ? file.name : 'Drop a file here or click to browse'}</div>
-                <div className="mt-1 text-xs text-ink-500">PDF (Growth plan and above), TXT, MD or CSV · up to 10 MB</div>
+                <div className="mt-1 text-xs text-ink-500">PDF, TXT, MD or CSV · up to 10 MB</div>
                 <input id="kb-file" type="file" accept=".pdf,.txt,.md,.csv" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               </label>
             )}

@@ -49,7 +49,7 @@ class EmbeddedSignupTest {
         accounts = mock(WhatsAppAccountRepository.class);
         client = mock(WhatsAppClient.class);
         usage = mock(UsageService.class);
-        when(usage.activePlan(tenantId)).thenReturn(Optional.of(Plan.GROWTH));
+        when(usage.activePlan(tenantId)).thenReturn(Optional.of(Plan.STANDARD));
         when(accounts.findByPhoneNumberId(PNID)).thenReturn(Optional.empty());
         when(accounts.countByTenantIdAndStatus(tenantId, WhatsAppAccount.ACTIVE)).thenReturn(0L);
         when(accounts.save(any())).thenAnswer(inv -> inv.getArgument(0));

@@ -92,15 +92,15 @@ export default function BillingScreen() {
         </View>
       </Card>
 
-      <Text style={[styles.h1, { fontSize: 20, marginTop: 8 }]}>Plans</Text>
+      <Text style={[styles.h1, { fontSize: 20, marginTop: 8 }]}>Plan</Text>
       {plans.map((p) => {
         const current = sub?.plan === p.code;
-        const featured = p.code === 'GROWTH';
+        const featured = true;
         return (
           <Card key={p.code} style={[{ gap: 10 }, featured && { borderColor: colors.brand, borderWidth: 2 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink, flex: 1 }}>{p.name}</Text>
-              {featured && <Text style={{ backgroundColor: colors.brand, color: '#fff', fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>Recommended</Text>}
+              {featured && <Text style={{ backgroundColor: colors.brand, color: '#fff', fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>All features</Text>}
               {current && <Text style={{ backgroundColor: colors.slateSoft, color: colors.slate, fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>Current</Text>}
             </View>
             <Text style={{ fontSize: 30, fontWeight: '800', color: colors.ink }}>
