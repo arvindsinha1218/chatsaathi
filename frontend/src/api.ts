@@ -147,7 +147,8 @@ export type WhatsAppAccount = {
   createdAt: string;
 };
 
-export type Subscription = { plan: string; planName: string; status: string; currentPeriodEnd: string; usable: boolean };
+export type Subscription = { plan: string; planName: string; status: string; currentPeriodEnd: string; usable: boolean; onlinePayments: boolean };
+export type PaymentRecord = { id: string; plan: string; amountPaise: number; currency: string; status: 'PAID' | 'FAILED'; paymentId: string | null; createdAt: string; paidAt: string | null };
 export type Usage = { period: string; aiRepliesUsed: number; aiRepliesLimit: number; aiTokens: number; inboundMessages: number; outboundMessages: number };
 export type DailyPoint = { date: string; customer: number; ai: number; team: number };
 

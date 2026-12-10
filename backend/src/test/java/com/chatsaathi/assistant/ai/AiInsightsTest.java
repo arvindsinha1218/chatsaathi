@@ -19,7 +19,7 @@ class AiInsightsTest {
     private static AiReplyService service() {
         AppProperties props = new AppProperties(null, null, null, null, new AppProperties.Ai("auto"),
                 new AppProperties.OpenAi("k", "https://api.openai.com/v1", "gpt-4o-mini", "text-embedding-3-small", 1536, 5, 500),
-                null, null, null, null, null, null);
+                null, null, null, null, null, null, null);
         return new AiReplyService(null, null, null, null, null, new ObjectMapper(), props);
     }
 

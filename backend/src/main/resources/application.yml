@@ -87,6 +87,13 @@ app:
     # Firebase service-account key: file path, the JSON itself, or base64 of the JSON.
     # Firebase console > Project settings > Service accounts > Generate new private key.
     fcm-credentials: ${FCM_CREDENTIALS:}
+  razorpay:
+    # Online payments. Dashboard > Account & Settings > API Keys (use rzp_test_ keys while testing).
+    key-id: ${RAZORPAY_KEY_ID:}
+    key-secret: ${RAZORPAY_KEY_SECRET:}
+    # Dashboard > Webhooks: URL {PUBLIC_BASE_URL}/api/v1/billing/webhook, events payment.captured, order.paid, payment.failed.
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+    base-url: https://api.razorpay.com/v1
   admin:
     # First platform admin, created on startup when both are set and the email is not yet registered.
     # Password: at least 12 characters. Change it after first login, then you may remove it from the env.

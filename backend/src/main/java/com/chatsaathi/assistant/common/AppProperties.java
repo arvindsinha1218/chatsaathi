@@ -17,7 +17,8 @@ public record AppProperties(
         Cors cors,
         Cookie cookie,
         Admin admin,
-        Push push) {
+        Push push,
+        Razorpay razorpay) {
 
     /**
      * Mobile push via Firebase Cloud Messaging. fcmCredentials: a Firebase service-account key, given as a file
@@ -63,4 +64,11 @@ public record AppProperties(
     public record Cors(List<String> allowedOrigins) {}
 
     public record Cookie(boolean secure) {}
+
+    /** Razorpay online payments. Off until keyId and keySecret are set; webhookSecret verifies webhooks. */
+    public record Razorpay(String keyId, String keySecret, String webhookSecret, String baseUrl) {
+        public boolean configured() {
+            return keyId != null && !keyId.isBlank() && keySecret != null && !keySecret.isBlank();
+        }
+    }
 }

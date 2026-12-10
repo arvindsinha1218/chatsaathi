@@ -67,7 +67,7 @@ class EmbeddedSignupTest {
     private WhatsAppController controller(boolean configured) {
         AppProperties.Whatsapp wa = new AppProperties.Whatsapp("verify", "app-secret", "https://graph.facebook.com", "v21.0",
                 configured ? "1234567890" : "", configured ? "987654321" : "");
-        AppProperties props = new AppProperties("https://api.example.com", null, null, wa, null, null, null, null, null, null, null, null);
+        AppProperties props = new AppProperties("https://api.example.com", null, null, wa, null, null, null, null, null, null, null, null, null);
         AuditService audit = mock(AuditService.class);
         return new WhatsAppController(accounts, client, crypto, audit, props,
                 new WhatsAppOnboardingService(accounts, client, crypto, usage, audit, mock(com.chatsaathi.assistant.referral.ReferralService.class)));

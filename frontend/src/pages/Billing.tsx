@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Bot, Check, Cpu, Sparkles } from 'lucide-react';
-import { api, rupees, type Plan, type Subscription, type Usage } from '../api';
+import { ArrowDownLeft, ArrowUpRight, Bot, Check, Cpu, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
+import { api, rupees, type PaymentRecord, type Plan, type Subscription, type Usage } from '../api';
+import { useAuth } from '../auth';
+import { payWithRazorpay, type Checkout } from '../lib/razorpay';
 import { ErrorNote, PageHeader, StatusBadge, SuccessNote } from '../components/ui';
 
 export default function Billing() {
@@ -9,20 +11,39 @@ export default function Billing() {
   const [usage, setUsage] = useState<Usage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [history, setHistory] = useState<PaymentRecord[]>([]);
+  const [paying, setPaying] = useState(false);
+  const { user } = useAuth();
+  const isOwner = user?.role === 'OWNER';
+
+  const loadHistory = () => api<PaymentRecord[]>('/billing/payments').then(setHistory).catch(() => {});
 
   useEffect(() => {
     api<Plan[]>('/billing/plans').then(setPlans).catch((e) => setError(e.message));
     api<Subscription>('/billing/subscription').then(setSub).catch((e) => setError(e.message));
     api<Usage>('/usage/summary').then(setUsage).catch((e) => setError(e.message));
+    loadHistory();
   }, []);
 
-  const choose = async (code: string) => {
+  const pay = async (code: string) => {
     setError(null);
     setNotice(null);
+    setPaying(true);
     try {
-      await api('/billing/checkout', { method: 'POST', body: { plan: code } });
+      const checkout = await api<Checkout>('/billing/checkout', { method: 'POST', body: { plan: code } });
+      const result = await payWithRazorpay(checkout);
+      if (!result) return; // closed without paying
+      const updated = await api<Subscription>('/billing/verify', {
+        method: 'POST',
+        body: { orderId: result.razorpay_order_id, paymentId: result.razorpay_payment_id, signature: result.razorpay_signature },
+      });
+      setSub(updated);
+      setNotice(`Payment received. Your plan is active until ${fmtDate(updated.currentPeriodEnd)}.`);
+      loadHistory();
     } catch (e) {
-      setNotice((e as Error).message);
+      setError((e as Error).message);
+    } finally {
+      setPaying(false);
     }
   };
 
@@ -48,7 +69,7 @@ export default function Billing() {
                   <StatusBadge status={sub.status} />
                 </div>
                 <p className="mt-2 text-sm text-slate-300">
-                  {sub.status === 'TRIAL' ? 'Trial ends' : 'Renews'} on {new Date(sub.currentPeriodEnd).toLocaleDateString('en-IN', { dateStyle: 'long' })}
+                  {sub.status === 'TRIAL' ? 'Trial ends' : sub.status === 'ACTIVE' ? 'Paid until' : 'Ended'} on {new Date(sub.currentPeriodEnd).toLocaleDateString('en-IN', { dateStyle: 'long' })}
                   {sub.usable && ` · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
                 </p>
                 {!sub.usable && <p className="mt-3 rounded-lg bg-saffron-500/15 p-3 text-sm text-saffron-300">Your subscription has ended, so AI replies are paused. Choose a plan to resume.</p>}
@@ -113,20 +134,52 @@ export default function Billing() {
                   <li key={f} className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-brand-600" /> {f}</li>
                 ))}
               </ul>
-              {current && sub?.status === 'ACTIVE' ? (
+              {current && sub?.status === 'ACTIVE' && sub.usable && (
                 <div className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">
-                  <Check className="h-4 w-4" /> You’re subscribed · renews on {new Date(sub.currentPeriodEnd).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  <Check className="h-4 w-4" /> You’re subscribed · paid until {fmtDate(sub.currentPeriodEnd)}
                 </div>
-              ) : (
-                <button className={`mt-6 w-full py-3 ${featured ? 'btn-primary' : 'btn-secondary'}`} onClick={() => choose(p.code)}>
-                  Subscribe for {rupees(p.monthlyPricePaise)}/month
+              )}
+              {isOwner ? (
+                <button
+                  className={`w-full py-3 ${current && sub?.status === 'ACTIVE' && sub.usable ? 'btn-secondary mt-3' : `mt-6 ${featured ? 'btn-primary' : 'btn-secondary'}`}`}
+                  disabled={paying}
+                  onClick={() => pay(p.code)}
+                >
+                  {paying && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {current && sub?.status === 'ACTIVE' && sub.usable ? `Add another month · ${rupees(p.monthlyPricePaise)}` : `Pay ${rupees(p.monthlyPricePaise)} for 1 month`}
                 </button>
+              ) : (
+                <p className="mt-3 text-center text-xs text-ink-500">Only the business owner can pay for the plan.</p>
+              )}
+              {isOwner && sub?.onlinePayments && (
+                <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-ink-500">
+                  <ShieldCheck className="h-3.5 w-3.5" /> UPI, cards, net banking and wallets via Razorpay
+                </p>
               )}
             </div>
           );
         })}
       </div>
-      <p className="mt-5 text-xs text-ink-500">Prices exclude GST, Meta’s WhatsApp conversation charges and usage beyond the plan allowance.</p>
+      <p className="mt-5 text-xs text-ink-500">Each payment adds 1 month; nothing is charged automatically. Prices exclude GST, Meta’s WhatsApp conversation charges and usage beyond the plan allowance.</p>
+
+      {history.length > 0 && (
+        <div className="mt-10">
+          <h2 className="mb-4 font-display text-xl font-bold">Payment history</h2>
+          <div className="card max-w-2xl divide-y divide-slate-100">
+            {history.map((h) => (
+              <div key={h.id} className="flex items-center justify-between gap-4 px-5 py-3.5 text-sm">
+                <div>
+                  <div className="font-medium">{rupees(h.amountPaise)} · 1 month</div>
+                  <div className="text-xs text-ink-500">{fmtDate(h.paidAt ?? h.createdAt)}{h.paymentId ? ` · ${h.paymentId}` : ''}</div>
+                </div>
+                <span className={`chip ${h.status === 'PAID' ? 'bg-brand-50 text-brand-700' : 'bg-red-50 text-red-700'}`}>{h.status === 'PAID' ? 'Paid' : 'Failed'}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });

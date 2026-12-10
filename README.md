@@ -27,7 +27,7 @@ A multi-tenant SaaS that lets Indian SMEs connect their WhatsApp Business number
 | STOP / START opt-out handling, 24-hour service window enforcement | `InboundMessageService`, `ConversationController` |
 | DPDP basics: per-contact export and erasure, message retention job, audit log | `ContactController`, `RetentionJob`, `AuditService` |
 
-**Intentionally not built yet:** online payments (checkout returns 501; upgrade pilots by hand), Meta Embedded Signup (Option B), team member invitations, template sending, S3 storage (local volume for now), Hindi-specific tuning (the model already replies in the customer's language). These are Release 2 items.
+**Intentionally not built yet:** automatic recurring billing (Razorpay payments are pay-per-month), Meta Embedded Signup (Option B), team member invitations, template sending, S3 storage (local volume for now), Hindi-specific tuning (the model already replies in the customer's language). These are Release 2 items.
 
 ## Architecture
 
@@ -206,6 +206,8 @@ Run the admin panel on its own with `cd admin-web; npm install; npm run dev` (ht
 | `WHATSAPP_APP_SECRET` | verifies webhook signatures (webhooks are rejected if unset) |
 | `WHATSAPP_VERIFY_TOKEN` | webhook subscription handshake |
 | `AI_PROVIDER` | `gemini`, `openai` or `auto` (default: Gemini when only a Gemini key is set, otherwise OpenAI) |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay API keys (Dashboard > Account & Settings > API Keys). Online payments are off until both are set; use `rzp_test_` keys while testing |
+| `RAZORPAY_WEBHOOK_SECRET` | Secret of the Razorpay webhook pointing at `{PUBLIC_BASE_URL}/api/v1/billing/webhook` (events `payment.captured`, `order.paid`, `payment.failed`) |
 | `GEMINI_API_KEY`, `GEMINI_CHAT_MODEL`, `GEMINI_EMBEDDING_MODEL` | Google Gemini key and models (defaults `gemini-3.5-flash-lite`, `gemini-embedding-001`) |
 | `GEMINI_THINKING_BUDGET` | Gemini 2.x models only: `0` (default) turns off thinking on 2.5 Flash. Ignored for Gemini 3 and newer |
 | `OPENAI_API_KEY`, `OPENAI_CHAT_MODEL`, `OPENAI_EMBEDDING_MODEL` | OpenAI key and models |
@@ -230,7 +232,7 @@ Base path `/api/v1`. Responses use the shape `{ "success": true, "data": … }` 
 - **Knowledge:** `POST /knowledge/documents` (multipart), `POST /knowledge/text`, `POST /knowledge/faq`, `GET /knowledge/documents`, `DELETE /knowledge/documents/{id}`, `POST /knowledge/reindex`, `GET /knowledge/preview?documentId=`
 - **AI:** `POST /ai/test`, `POST /ai/reports`
 - **Leads:** `GET /leads` (optional `status`, `temperature=HOT|WARM|COLD`), `POST /leads`, `PUT /leads/{id}` (incl. `temperature`), `GET /leads/export`
-- **Billing:** `GET /billing/plans`, `GET /billing/subscription`, `POST /billing/checkout` (501 for now), `POST /billing/webhook` (501 for now), `GET /usage/summary`
+- **Billing:** `GET /billing/plans`, `GET /billing/subscription`, `POST /billing/checkout` (creates a Razorpay order; 501 when Razorpay keys are not set), `POST /billing/verify` (checks the Checkout signature and adds a month), `POST /billing/webhook` (Razorpay `payment.captured` / `order.paid` / `payment.failed`, signature-checked), `GET /billing/payments`, `GET /usage/summary`
 - **Analytics:** `GET /analytics/summary`
 - **Account:** `POST /account/delete` (password required; the owner deletes the whole business)
 - **Referrals:** `GET /referrals` (the business's code, rewards earned and the businesses it referred)

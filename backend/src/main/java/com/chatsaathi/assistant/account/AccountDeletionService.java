@@ -31,7 +31,7 @@ public class AccountDeletionService {
     private static final List<String> TENANT_TABLES = List.of(
             "ai_reports", "messages", "leads", "conversations", "contacts", "knowledge_chunks", "knowledge_documents",
             "message_templates", "usage_records", "push_devices", "refresh_tokens", "whatsapp_accounts", "ai_settings",
-            "subscriptions", "referrals", "users", "audit_logs");
+            "payments", "subscriptions", "referrals", "users", "audit_logs");
 
     public enum Result { BUSINESS_DELETED, USER_DELETED }
 
