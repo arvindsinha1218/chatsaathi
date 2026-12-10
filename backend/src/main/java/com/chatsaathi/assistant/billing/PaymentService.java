@@ -83,8 +83,34 @@ public class PaymentService {
         if (!razorpay.isValidPaymentSignature(orderId, paymentId, signature)) {
             throw ApiException.badRequest("We couldn't verify this payment. If money was taken, it will be applied automatically or refunded.");
         }
-        markPaid(p, paymentId);
+        if (!Payment.PAID.equals(p.status)) {
+            ensureCaptured(p, paymentId);
+            markPaid(p, paymentId);
+        }
         return subscriptions.findFirstByTenantIdOrderByCreatedAtDesc(tenantId).orElseThrow();
+    }
+
+    /**
+     * Checks Razorpay's own record of the payment: same order, full amount, and captured.
+     * A payment that is only authorized is captured here; otherwise Razorpay would refund it after a few days.
+     */
+    private void ensureCaptured(Payment p, String paymentId) {
+        RazorpayClient.PaymentInfo info;
+        try {
+            info = razorpay.fetchPayment(paymentId);
+            if (!p.providerOrderId.equals(info.orderId()) || info.amountPaise() != p.amountPaise
+                    || !p.currency.equalsIgnoreCase(info.currency())) {
+                log.warn("Razorpay payment {} does not match order {}", paymentId, p.providerOrderId);
+                throw ApiException.badRequest("This payment doesn't match your order. Please contact support.");
+            }
+            if ("authorized".equals(info.status())) info = razorpay.capture(paymentId, p.amountPaise, p.currency);
+        } catch (RazorpayClient.PaymentProviderException e) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY,
+                    "Your payment went through but we couldn't confirm it yet. It will be applied automatically in a few minutes.");
+        }
+        if (!"captured".equals(info.status())) {
+            throw ApiException.badRequest("The payment hasn't completed (status: " + info.status() + "). No month was added.");
+        }
     }
 
     /** Razorpay webhook: the backstop when the browser closes before confirm() is called. Body is already verified. */
@@ -103,8 +129,15 @@ public class PaymentService {
             return;
         }
         Payment p = found.get();
+        long amount = payment.path("amount").asLong(-1);
+        if (amount < 0) amount = root.path("payload").path("order").path("entity").path("amount_paid").asLong(-1);
+        String currency = payment.path("currency").asText(root.path("payload").path("order").path("entity").path("currency").asText(""));
+        boolean amountOk = amount == p.amountPaise && p.currency.equalsIgnoreCase(currency);
         switch (event) {
-            case "payment.captured", "order.paid" -> markPaid(p, paymentId);
+            case "payment.captured", "order.paid" -> {
+                if (amountOk) markPaid(p, paymentId);
+                else log.warn("Razorpay webhook {} for order {} has amount {} (expected {}); not applied", event, orderId, amount, p.amountPaise);
+            }
             case "payment.failed" -> payments.markFailed(p.id, paymentId,
                     payment.path("error_description").asText("Payment failed"));
             default -> log.debug("Razorpay webhook {} ignored", event);

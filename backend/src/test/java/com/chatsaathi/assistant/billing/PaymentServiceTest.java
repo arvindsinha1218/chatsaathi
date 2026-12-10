@@ -50,7 +50,7 @@ class PaymentServiceTest {
     void setUp() {
         payments = mock(PaymentRepository.class);
         subscriptions = mock(SubscriptionRepository.class);
-        razorpay = client("rzp_test_x", KEY_SECRET, WEBHOOK_SECRET);
+        razorpay = spy(client("rzp_test_x", KEY_SECRET, WEBHOOK_SECRET));
         service = new PaymentService(razorpay, payments, subscriptions, mock(TenantRepository.class),
                 mock(AppUserRepository.class), mock(AuditService.class), new ObjectMapper());
         payment = new Payment();
@@ -82,8 +82,17 @@ class PaymentServiceTest {
         assertEquals(HttpStatus.NOT_IMPLEMENTED, e.status());
     }
 
+    private String sig(String paymentId) {
+        return hmac(KEY_SECRET, ("order_abc|" + paymentId).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void razorpayReports(String paymentId, long amount, String status) throws Exception {
+        doReturn(new RazorpayClient.PaymentInfo(paymentId, "order_abc", amount, "INR", status)).when(razorpay).fetchPayment(paymentId);
+    }
+
     @Test
-    void verifiedPaymentAddsAMonthAfterTheCurrentPeriod() {
+    void verifiedPaymentAddsAMonthAfterTheCurrentPeriod() throws Exception {
+        razorpayReports("pay_123", 9_900, "captured");
         Subscription trial = new Subscription();
         trial.tenantId = tenantId;
         trial.plan = Plan.STANDARD.name();
@@ -101,6 +110,41 @@ class PaymentServiceTest {
     }
 
     @Test
+    void authorizedPaymentIsCapturedBeforeTheMonthIsAdded() throws Exception {
+        razorpayReports("pay_123", 9_900, "authorized");
+        doReturn(new RazorpayClient.PaymentInfo("pay_123", "order_abc", 9_900, "INR", "captured"))
+                .when(razorpay).capture("pay_123", 9_900, "INR");
+        Subscription after = new Subscription();
+        after.plan = Plan.STANDARD.name();
+        after.status = Subscription.ACTIVE;
+        after.currentPeriodEnd = Instant.now().plus(30, ChronoUnit.DAYS);
+        when(subscriptions.findFirstByTenantIdOrderByCreatedAtDesc(tenantId)).thenReturn(Optional.empty(), Optional.of(after));
+        when(payments.markPaid(eq(payment.id), eq("pay_123"), any())).thenReturn(1);
+
+        service.confirm(tenantId, "order_abc", "pay_123", sig("pay_123"));
+
+        verify(razorpay).capture("pay_123", 9_900, "INR");
+        verify(subscriptions).save(any());
+    }
+
+    @Test
+    void wrongAmountOrUnfinishedPaymentAddsNothing() throws Exception {
+        razorpayReports("pay_cheap", 100, "captured");
+        assertThrows(ApiException.class, () -> service.confirm(tenantId, "order_abc", "pay_cheap", sig("pay_cheap")));
+        razorpayReports("pay_failed", 9_900, "failed");
+        assertThrows(ApiException.class, () -> service.confirm(tenantId, "order_abc", "pay_failed", sig("pay_failed")));
+        verify(payments, never()).markPaid(any(), anyString(), any());
+    }
+
+    @Test
+    void razorpayOutageDuringConfirmLeavesItToTheWebhook() throws Exception {
+        doThrow(new RazorpayClient.PaymentProviderException("down")).when(razorpay).fetchPayment("pay_123");
+        ApiException e = assertThrows(ApiException.class, () -> service.confirm(tenantId, "order_abc", "pay_123", sig("pay_123")));
+        assertEquals(HttpStatus.BAD_GATEWAY, e.status());
+        verify(payments, never()).markPaid(any(), anyString(), any());
+    }
+
+    @Test
     void badSignatureOrOtherBusinessIsRejected() {
         assertThrows(ApiException.class, () -> service.confirm(tenantId, "order_abc", "pay_123", "forged"));
         assertThrows(ApiException.class, () -> service.confirm(UUID.randomUUID(), "order_abc", "pay_123",
@@ -113,13 +157,22 @@ class PaymentServiceTest {
         when(subscriptions.findFirstByTenantIdOrderByCreatedAtDesc(tenantId)).thenReturn(Optional.empty());
         when(payments.markPaid(eq(payment.id), eq("pay_123"), any())).thenReturn(1, 0);
         byte[] body = """
-                {"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_123","order_id":"order_abc"}}}}
+                {"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_123","order_id":"order_abc","amount":9900,"currency":"INR"}}}}
                 """.getBytes(StandardCharsets.UTF_8);
 
         service.handleWebhook(body);
         service.handleWebhook(body); // Razorpay retries, or confirm() already ran
 
         verify(subscriptions, times(1)).save(any());
+    }
+
+    @Test
+    void webhookWithTheWrongAmountIsNotApplied() throws Exception {
+        byte[] body = """
+                {"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_1","order_id":"order_abc","amount":100,"currency":"INR"}}}}
+                """.getBytes(StandardCharsets.UTF_8);
+        service.handleWebhook(body);
+        verify(payments, never()).markPaid(any(), anyString(), any());
     }
 
     @Test

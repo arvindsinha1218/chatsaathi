@@ -47,11 +47,10 @@ public class RazorpayClient {
 
     /** Creates an order and returns its id (order_...). */
     public String createOrder(long amountPaise, String currency, String receipt, Map<String, String> notes) throws PaymentProviderException {
-        String auth = Base64.getEncoder().encodeToString((cfg.keyId() + ":" + cfg.keySecret()).getBytes(StandardCharsets.UTF_8));
         try {
             JsonNode resp = rest.post()
                     .uri("/orders")
-                    .header("Authorization", "Basic " + auth)
+                    .header("Authorization", basicAuth())
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("amount", amountPaise, "currency", currency, "receipt", receipt, "notes", notes))
                     .retrieve()
@@ -63,6 +62,50 @@ public class RazorpayClient {
             log.warn("Razorpay order creation failed: {}", e.getMessage());
             throw new PaymentProviderException("Razorpay order creation failed");
         }
+    }
+
+    /** A payment as Razorpay reports it. status: created, authorized, captured, refunded or failed. */
+    public record PaymentInfo(String id, String orderId, long amountPaise, String currency, String status) {}
+
+    /** Fetches a payment, so the server relies on Razorpay's record and not only on what the browser sent. */
+    public PaymentInfo fetchPayment(String paymentId) throws PaymentProviderException {
+        try {
+            JsonNode p = rest.get().uri("/payments/{id}", paymentId)
+                    .header("Authorization", basicAuth())
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (p == null) throw new PaymentProviderException("Razorpay returned no payment");
+            return toInfo(p);
+        } catch (RestClientException e) {
+            log.warn("Razorpay payment fetch failed: {}", e.getMessage());
+            throw new PaymentProviderException("Razorpay payment fetch failed");
+        }
+    }
+
+    /** Captures an authorized payment (only needed when auto-capture is off in the Razorpay dashboard). */
+    public PaymentInfo capture(String paymentId, long amountPaise, String currency) throws PaymentProviderException {
+        try {
+            JsonNode p = rest.post().uri("/payments/{id}/capture", paymentId)
+                    .header("Authorization", basicAuth())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("amount", amountPaise, "currency", currency))
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (p == null) throw new PaymentProviderException("Razorpay returned no payment");
+            return toInfo(p);
+        } catch (RestClientException e) {
+            log.warn("Razorpay capture failed: {}", e.getMessage());
+            throw new PaymentProviderException("Razorpay capture failed");
+        }
+    }
+
+    static PaymentInfo toInfo(JsonNode p) {
+        return new PaymentInfo(p.path("id").asText(""), p.path("order_id").asText(""), p.path("amount").asLong(-1),
+                p.path("currency").asText(""), p.path("status").asText(""));
+    }
+
+    private String basicAuth() {
+        return "Basic " + Base64.getEncoder().encodeToString((cfg.keyId() + ":" + cfg.keySecret()).getBytes(StandardCharsets.UTF_8));
     }
 
     /** Checkout handler signature: HMAC-SHA256(order_id + "|" + payment_id) with the key secret. */

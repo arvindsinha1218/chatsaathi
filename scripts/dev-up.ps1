@@ -47,6 +47,7 @@ $defaults = [ordered]@{
     STORAGE_DIR            = '/data/uploads'
     WHATSAPP_APP_SECRET    = 'local-dev-secret'
     WHATSAPP_VERIFY_TOKEN  = 'local-verify'
+    RAZORPAY_WEBHOOK_SECRET = 'local-webhook-secret'
     CORS_ALLOWED_ORIGINS   = 'http://localhost:18081,http://localhost:18082'
 }
 $fileKeys = @(Get-Content '.env.dev' | ForEach-Object { if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\S') { $Matches[1] } })
