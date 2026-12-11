@@ -33,6 +33,7 @@ import java.util.UUID;
  *   <li>Self-service (Meta Embedded Signup): the business completes a Meta popup; the dashboard sends us the
  *       one-time code plus the WABA and phone number ids, and we exchange, subscribe and register server-side.</li>
  *   <li>Manual (operator): WABA id, phone number id and a system-user token pasted from Meta Business Manager.</li>
+ *   <li>Quick connect with OTP (no Facebook login): see {@link QuickConnectController}.</li>
  * </ul>
  */
 @RestController
@@ -89,6 +90,7 @@ public class WhatsAppController {
         Map<String, Object> info = new LinkedHashMap<>();
         info.put("mode", embedded ? "EMBEDDED_SIGNUP" : "PILOT_MANUAL");
         info.put("embeddedSignupAvailable", embedded);
+        info.put("quickConnectAvailable", wa.quickConnectConfigured());
         info.put("appId", embedded ? wa.appId() : "");
         info.put("configId", embedded ? wa.embeddedSignupConfigId() : "");
         info.put("graphApiVersion", wa.graphApiVersion());
@@ -190,6 +192,14 @@ public class WhatsAppController {
         UUID tenantId = CurrentUser.tenantId();
         WhatsAppAccount account = accounts.findByIdAndTenantId(req.accountId(), tenantId)
                 .orElseThrow(() -> ApiException.notFound("WhatsApp account"));
+        if (WhatsAppAccount.QUICK_CONNECT.equals(account.onboardingMethod) && properties.whatsapp().quickConnectConfigured()) {
+            // The number lives in ChatSaathi's WhatsApp account: release it so the business can use it elsewhere.
+            try {
+                client.deregister(account.phoneNumberId, properties.whatsapp().platformAccessToken());
+            } catch (WhatsAppSendException e) {
+                audit.log(tenantId, CurrentUser.userId(), "WHATSAPP_DEREGISTER_FAILED", "phone_number_id=" + account.phoneNumberId);
+            }
+        }
         account.status = WhatsAppAccount.DISCONNECTED;
         account.accessTokenEncrypted = crypto.encrypt(""); // discard the token
         accounts.save(account);
@@ -208,7 +218,7 @@ public class WhatsAppController {
         }
     }
 
-    private static AccountDto toDto(WhatsAppAccount a) {
+    static AccountDto toDto(WhatsAppAccount a) {
         return new AccountDto(a.id, a.wabaId, a.phoneNumberId, a.displayPhoneNumber, a.status, a.onboardingMethod, a.createdAt);
     }
 }

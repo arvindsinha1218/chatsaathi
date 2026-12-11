@@ -16,6 +16,26 @@ export async function refreshSession(): Promise<AuthResponse | null> {
   return json.data as AuthResponse;
 }
 
+/** Path the ChatSaathi mobile app opens for Connect with Facebook, with a single-use sign-in token after "#t=". */
+export const MOBILE_CONNECT_PATH = '/m/connect';
+
+/**
+ * Trades the mobile app's single-use link for a normal web session. The token travels in the URL fragment
+ * (never sent to servers or logged) and is removed from the address bar straight away.
+ */
+export async function redeemHandoff(token: string): Promise<AuthResponse> {
+  const res = await fetch(`${BASE}/auth/handoff/redeem`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.error || 'This sign-in link has expired. Go back to the ChatSaathi app and try again.');
+  accessToken = json.data.accessToken;
+  return json.data as AuthResponse;
+}
+
 function refreshOnce(): Promise<boolean> {
   if (!refreshing) {
     refreshing = refreshSession()
@@ -143,7 +163,7 @@ export type WhatsAppAccount = {
   phoneNumberId: string;
   displayPhoneNumber: string | null;
   status: string;
-  onboardingMethod: 'MANUAL' | 'EMBEDDED_SIGNUP';
+  onboardingMethod: 'MANUAL' | 'EMBEDDED_SIGNUP' | 'QUICK_CONNECT';
   createdAt: string;
 };
 

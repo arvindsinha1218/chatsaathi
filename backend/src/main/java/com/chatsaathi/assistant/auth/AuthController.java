@@ -45,10 +45,12 @@ public class AuthController {
     public record AuthResponse(String accessToken, long expiresIn, UserController.UserDto user) {}
 
     private final AuthService authService;
+    private final LoginHandoffService handoffs;
     private final boolean secureCookie;
 
-    public AuthController(AuthService authService, AppProperties properties) {
+    public AuthController(AuthService authService, LoginHandoffService handoffs, AppProperties properties) {
         this.authService = authService;
+        this.handoffs = handoffs;
         this.secureCookie = properties.cookie().secure();
     }
 
@@ -104,6 +106,23 @@ public class AuthController {
     public ApiResponse<Void> mobileLogout(@RequestBody(required = false) RefreshRequest req) {
         authService.logout(req == null ? null : req.refreshToken());
         return ApiResponse.ok(null);
+    }
+
+    /**
+     * Makes a single-use link (valid 2 minutes) that signs the app's user in to the web app, for steps that only
+     * work in a browser such as Connect with Facebook. Requires a signed-in app user.
+     */
+    @PostMapping("/mobile/handoff")
+    public ApiResponse<LoginHandoffService.Handoff> mobileHandoff() {
+        return ApiResponse.ok(handoffs.create(CurrentUser.tenantId(), CurrentUser.userId()));
+    }
+
+    public record HandoffRedeemRequest(@NotBlank @Size(max = 200) String token) {}
+
+    /** The web app trades a handoff link for a normal web session (access token + refresh cookie). */
+    @PostMapping("/handoff/redeem")
+    public ResponseEntity<ApiResponse<AuthResponse>> redeemHandoff(@Valid @RequestBody HandoffRedeemRequest req) {
+        return respond(handoffs.redeem(req.token()), false);
     }
 
     private static MobileAuthResponse mobile(AuthService.TokenPair pair) {

@@ -208,11 +208,11 @@ export type WhatsAppAccount = {
   phoneNumberId: string;
   displayPhoneNumber: string | null;
   status: string;
-  onboardingMethod: 'MANUAL' | 'EMBEDDED_SIGNUP';
+  onboardingMethod: 'MANUAL' | 'EMBEDDED_SIGNUP' | 'QUICK_CONNECT';
   createdAt: string;
 };
 
-export type ConnectInfo = { mode: string; embeddedSignupAvailable: boolean; webhookUrl: string; steps: string[] };
+export type ConnectInfo = { mode: string; embeddedSignupAvailable: boolean; quickConnectAvailable: boolean; webhookUrl: string; steps: string[] };
 
 export type Subscription = { plan: string; planName: string; status: string; currentPeriodEnd: string; usable: boolean };
 export type Usage = { period: string; aiRepliesUsed: number; aiRepliesLimit: number; aiTokens: number; inboundMessages: number; outboundMessages: number };

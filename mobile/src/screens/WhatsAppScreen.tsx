@@ -1,11 +1,13 @@
-import { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@react-native-vector-icons/ionicons/static';
 import { api, type ConnectInfo, type WhatsAppAccount } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { openInAppBrowser } from '../lib/inAppBrowser';
 import { colors } from '../lib/theme';
-import { WEB_APP_URL } from '../config';
+import { CONNECT_WEB_URL } from '../config';
+import QuickConnectCard, { type QuickConnectResult } from '../components/QuickConnectCard';
 import { Badge, Button, Card, Empty, ErrorNote, Field, SectionTitle, SuccessNote, styles } from '../components/ui';
 
 type ConnectForm = { wabaId: string; phoneNumberId: string; accessToken: string };
@@ -23,10 +25,10 @@ function checkForm(f: ConnectForm): string | null {
 }
 
 const SELF_SERVICE_STEPS = [
-  'Open ChatSaathi on a computer and go to WhatsApp → Connect with Facebook.',
+  'Tap Connect with Facebook. A secure Meta page opens inside the app; you stay signed in to ChatSaathi.',
   'Log in with the Facebook account that manages your business and pick or create a WhatsApp Business account.',
   'Enter your business phone number and confirm it with the code WhatsApp sends.',
-  'Done. The number appears here and ChatSaathi starts answering.',
+  'You come back here and the number appears. ChatSaathi starts answering.',
 ];
 
 export default function WhatsAppScreen() {
@@ -51,6 +53,36 @@ export default function WhatsAppScreen() {
     }
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Back from Connect with Facebook: the web page opens chatsaathi://whatsapp, or the user closes the sheet.
+  // Either way, reload so a newly connected number shows up.
+  useEffect(() => {
+    const onUrl = ({ url }: { url: string }) => {
+      if (!url.startsWith('chatsaathi://whatsapp')) return;
+      if (url.includes('connected=1')) setNotice('Number connected. ChatSaathi now answers WhatsApp messages on it.');
+      load();
+    };
+    const linkSub = Linking.addEventListener('url', onUrl);
+    const appSub = AppState.addEventListener('change', (state) => { if (state === 'active') load(); });
+    return () => { linkSub.remove(); appSub.remove(); };
+  }, [load]);
+
+  const [opening, setOpening] = useState(false);
+  /** Gets a single-use sign-in link from the server and opens the web connect page with it (no second login). */
+  const openFacebookConnect = async () => {
+    setError(null);
+    setNotice(null);
+    setOpening(true);
+    try {
+      const { token } = await api<{ token: string; expiresIn: number }>('/auth/mobile/handoff', { method: 'POST' });
+      // The token goes in the #fragment so it is never sent to a server or written to logs.
+      await openInAppBrowser(`${CONNECT_WEB_URL}/m/connect#t=${encodeURIComponent(token)}`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setOpening(false);
+    }
+  };
 
   const connect = async () => {
     setError(null);
@@ -90,6 +122,14 @@ export default function WhatsAppScreen() {
       },
     ]);
 
+  const quickConnected = (r: QuickConnectResult) => {
+    const number = r.account.displayPhoneNumber ?? r.account.phoneNumberId;
+    setError(null);
+    setNotice([`Connected ${number}. ChatSaathi will now answer messages on this number.`,
+      r.registrationPin ? `Two-step verification PIN: ${r.registrationPin} (save it somewhere safe).` : '', ...r.warnings].filter(Boolean).join(' '));
+    load();
+  };
+
   const active = accounts.filter((a) => a.status === 'ACTIVE');
   const selfService = !!info?.embeddedSignupAvailable;
 
@@ -126,7 +166,7 @@ export default function WhatsAppScreen() {
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={{ fontWeight: '700', color: colors.ink }}>{a.displayPhoneNumber ?? a.phoneNumberId}</Text>
                 <Text style={{ fontSize: 12, color: colors.inkMuted }} numberOfLines={1}>
-                  {a.onboardingMethod === 'EMBEDDED_SIGNUP' ? 'Connected with Facebook' : 'Connected manually'} · ID {a.phoneNumberId}
+                  {a.onboardingMethod === 'EMBEDDED_SIGNUP' ? 'Connected with Facebook' : a.onboardingMethod === 'QUICK_CONNECT' ? 'Connected with OTP' : 'Connected manually'} · ID {a.phoneNumberId}
                 </Text>
                 <Badge status={a.status} />
               </View>
@@ -139,11 +179,13 @@ export default function WhatsAppScreen() {
           ))
         )}
 
+        {isOwner && info?.quickConnectAvailable && <QuickConnectCard defaultName={user?.tenantName ?? ''} onConnected={quickConnected} />}
+
         {isOwner && (
           <Card style={{ gap: 12 }}>
-            <SectionTitle title="Connect a number"
+            <SectionTitle title={info?.quickConnectAvailable ? 'Or connect with Facebook' : 'Connect a number'}
               text={selfService
-                ? 'Connecting with Facebook takes about 3 minutes in a computer browser (Facebook does not allow its login inside apps).'
+                ? 'Takes about 3 minutes. Meta’s secure page opens inside the app and brings you back here when done.'
                 : 'One-click Connect with Facebook appears once ChatSaathi’s Meta app is approved. Until then, connect with IDs and a token, or ask our team.'} />
             {selfService && (
               <>
@@ -155,10 +197,10 @@ export default function WhatsAppScreen() {
                     <Text style={{ flex: 1, color: colors.inkMuted, fontSize: 14 }}>{s}</Text>
                   </View>
                 ))}
-                <Pressable onPress={() => Linking.openURL(`${WEB_APP_URL}/whatsapp`)}
-                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#1877F2', borderRadius: 12, paddingVertical: 13 }}>
-                  <Ionicons name="logo-facebook" size={18} color="#fff" />
-                  <Text style={{ color: '#fff', fontWeight: '700' }}>Open Connect with Facebook</Text>
+                <Pressable onPress={openFacebookConnect} disabled={opening} accessibilityRole="button"
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#1877F2', borderRadius: 12, paddingVertical: 13, opacity: opening ? 0.7 : 1 }}>
+                  {opening ? <ActivityIndicator color="#fff" /> : <Ionicons name="logo-facebook" size={18} color="#fff" />}
+                  <Text style={{ color: '#fff', fontWeight: '700' }}>Connect with Facebook</Text>
                 </Pressable>
               </>
             )}

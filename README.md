@@ -134,6 +134,26 @@ The button appears automatically once these are set (otherwise only the manual f
 
 Until App Review is approved, the popup only works for people with a role on your Meta app. Onboard early pilots with the manual form (step list above), which stays available under **Advanced** on the WhatsApp page. Meta changes these requirements from time to time; check the Tech Provider and Embedded Signup guides on developers.facebook.com.
 
+## Quick connect with OTP (no Facebook login)
+
+An extra option for businesses that don't want to log in with Facebook. On the WhatsApp page (web and app) the owner enters the business name and number, gets a 6-digit code from WhatsApp by SMS or voice call, and types it in. ChatSaathi, server-side, with **its own** system-user token:
+
+1. adds the number to ChatSaathi's WhatsApp Business account (`POST /{platform-waba-id}/phone_numbers`, or reuses it if it is already there),
+2. asks WhatsApp to send the code (`POST /{phone-number-id}/request_code`, SMS or VOICE) and checks it (`POST /{phone-number-id}/verify_code`),
+3. registers the number for the Cloud API with a random two-step verification PIN and subscribes the app to the account,
+4. marks the number Active with method `QUICK_CONNECT`. Messages to it use the current platform token.
+
+Limits built in: 5 attempts per business per hour, a new code at most once a minute and 5 times per attempt, 5 wrong codes per attempt, attempts expire after 30 minutes. Disconnecting a number, or deleting the business, deregisters it so the business can use it elsewhere.
+
+The card appears once both are set:
+
+| Variable | Where it comes from |
+|---|---|
+| `WHATSAPP_PLATFORM_WABA_ID` | Your own WhatsApp Business account ID (WhatsApp Manager → Account tools) |
+| `WHATSAPP_PLATFORM_TOKEN` | Meta Business Settings → System users → a permanent token with `whatsapp_business_management` and `whatsapp_business_messaging`, with your WhatsApp account assigned |
+
+Trade-offs to keep in mind: the numbers belong to ChatSaathi's WhatsApp account, Meta's message charges are billed to you, Meta reviews each display name, the number can't stay on the WhatsApp app at the same time (no coexistence), and without business verification Meta allows only about 2 numbers. Meta expects businesses to own their WhatsApp accounts, so use Connect with Facebook as the main path at scale.
+
 ## Production deployment (single droplet)
 
 ```powershell

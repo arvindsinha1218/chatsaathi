@@ -193,7 +193,7 @@ export default function AdminBusinessDetail() {
                   <li key={n.id} className="flex flex-wrap items-center gap-3 px-6 py-3.5">
                     <div className="min-w-0 flex-1">
                       <div className="font-semibold tabular-nums">{n.displayPhoneNumber ?? n.phoneNumberId}</div>
-                      <div className="truncate text-xs text-ink-500">{n.onboardingMethod === 'EMBEDDED_SIGNUP' ? 'Connected with Facebook' : 'Connected manually'} · since {formatDate(n.createdAt)} · WABA {n.wabaId}</div>
+                      <div className="truncate text-xs text-ink-500">{n.onboardingMethod === 'EMBEDDED_SIGNUP' ? 'Connected with Facebook' : n.onboardingMethod === 'QUICK_CONNECT' ? 'Quick connect (OTP, ChatSaathi WABA)' : 'Connected manually'} · since {formatDate(n.createdAt)} · WABA {n.wabaId}</div>
                     </div>
                     <StatusBadge status={n.status} />
                     {n.status === 'ACTIVE' && (confirm === `num-${n.id}` ? (

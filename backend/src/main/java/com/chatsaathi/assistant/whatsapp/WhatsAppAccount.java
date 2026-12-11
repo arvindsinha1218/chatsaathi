@@ -14,6 +14,8 @@ public class WhatsAppAccount {
     public static final String DISCONNECTED = "DISCONNECTED";
     public static final String MANUAL = "MANUAL";
     public static final String EMBEDDED_SIGNUP = "EMBEDDED_SIGNUP";
+    /** Added with a phone number + OTP to ChatSaathi's own WhatsApp Business account (no Facebook login). */
+    public static final String QUICK_CONNECT = "QUICK_CONNECT";
 
     @Id public UUID id = UUID.randomUUID();
     public UUID tenantId;

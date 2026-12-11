@@ -133,6 +133,18 @@ public class AuthService {
         return issueTokens(user, tenant);
     }
 
+    /** Signs in the user a single-use mobile-to-web link was made for, with the same checks as a normal login. */
+    @Transactional
+    public TokenPair signInFromHandoff(java.util.UUID userId) {
+        AppUser user = users.findById(userId).filter(u -> "ACTIVE".equals(u.status))
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Account is not active"));
+        requireAudience(user, Audience.CUSTOMER);
+        Tenant tenant = tenants.findById(user.tenantId).filter(t -> "ACTIVE".equals(t.status))
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "This business account is suspended. Please contact support."));
+        audit.log(tenant.id, user.id, "USER_LOGIN_FROM_APP", null);
+        return issueTokens(user, tenant);
+    }
+
     /** Which app is signing in: the customer app (business users) or the admin panel (platform admins). */
     public enum Audience { CUSTOMER, ADMIN }
 

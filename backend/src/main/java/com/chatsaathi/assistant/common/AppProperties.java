@@ -36,12 +36,20 @@ public record AppProperties(
     /**
      * appSecret is the Meta app secret: it signs webhooks and is used for the Embedded Signup code exchange.
      * appId + embeddedSignupConfigId (a Facebook Login for Business configuration) turn on self-service signup.
+     * platformWabaId + platformAccessToken (ChatSaathi's own WhatsApp Business account and a system-user token for
+     * it) turn on Quick connect: businesses add their number with an OTP, no Facebook login; the number then lives
+     * in ChatSaathi's WhatsApp account.
      */
     public record Whatsapp(String verifyToken, String appSecret, String graphBaseUrl, String graphApiVersion,
-                           String appId, String embeddedSignupConfigId) {
+                           String appId, String embeddedSignupConfigId,
+                           String platformWabaId, String platformAccessToken) {
 
         public boolean embeddedSignupConfigured() {
             return notBlank(appId) && notBlank(embeddedSignupConfigId) && notBlank(appSecret);
+        }
+
+        public boolean quickConnectConfigured() {
+            return notBlank(platformWabaId) && notBlank(platformAccessToken);
         }
 
         private static boolean notBlank(String s) {

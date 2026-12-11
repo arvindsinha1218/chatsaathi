@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, refreshSession, setAccessToken, type AuthResponse, type User } from './api';
+import { api, MOBILE_CONNECT_PATH, redeemHandoff, refreshSession, setAccessToken, type AuthResponse, type User } from './api';
 
 type AuthState = {
   user: User | null;
@@ -15,12 +15,31 @@ const AuthContext = createContext<AuthState | null>(null);
 // (React StrictMode runs effects twice in development).
 let initialSession: Promise<AuthResponse | null> | null = null;
 
+/** Why a link from the mobile app could not sign in (shown on the mobile connect page). */
+export let handoffError: string | null = null;
+
+/**
+ * Opened from the mobile app with a single-use link (/m/connect#t=...): sign in as the app's user, replacing any
+ * other web session in this browser. Otherwise restore the session from the refresh cookie.
+ */
+function startSession(): Promise<AuthResponse | null> {
+  const token = window.location.pathname === MOBILE_CONNECT_PATH
+    ? new URLSearchParams(window.location.hash.slice(1)).get('t')
+    : null;
+  if (!token) return refreshSession();
+  window.history.replaceState(null, '', window.location.pathname);
+  return redeemHandoff(token).catch((e: Error) => {
+    handoffError = e.message;
+    return null;
+  });
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    initialSession ??= refreshSession();
+    initialSession ??= startSession();
     initialSession
       .then((r) => setUser(r?.user ?? null))
       .finally(() => setLoading(false));

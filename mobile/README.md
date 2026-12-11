@@ -7,7 +7,7 @@ A plain React Native app (React Native CLI 0.88, `android/` and `ios/` projects 
 - **Inbox:** read conversations, reply, take over from the AI or hand back.
 - **Leads:** change stage, call or WhatsApp the customer, add a lead, export CSV.
 - **Knowledge base:** add FAQs, text and files; preview, reindex and delete sources.
-- **More:** WhatsApp numbers (connect manually, or open Connect with Facebook in the browser), Business & AI settings, plans and usage, Refer & earn (share your link, see rewards).
+- **More:** WhatsApp numbers (Connect with Facebook in an in-app browser sheet, signed in automatically with a single-use link, or connect manually), Business & AI settings, plans and usage, Refer & earn (share your link, see rewards).
 - **Assistant:** ask the AI a question and see the answer and sources.
 - **Account:** notifications on/off, change password, log out.
 
@@ -36,7 +36,7 @@ It uses the same API as the web apps.
    npm install
    powershell -ExecutionPolicy Bypass -File scripts\android-dev.ps1
    ```
-   The script runs `adb reverse` for ports 18080 (API) and 8081 (Metro), starts Metro and installs the debug app. Code changes reload on the phone instantly.
+   The script runs `adb reverse` for ports 18080 (API), 18081 (web app) and 8081 (Metro), starts Metro and installs the debug app. Code changes reload on the phone instantly.
 4. Log in with a business account (for example the demo account in `.dev-login.txt`). Platform admin accounts cannot use the mobile app.
 
 `adb reverse` makes `http://localhost:18080` on the phone reach the API on your PC, so no IP address setup is needed. Run it again whenever you reconnect the phone.

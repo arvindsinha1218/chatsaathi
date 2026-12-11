@@ -43,7 +43,7 @@ public class WhatsAppClient {
                 "text", Map.of("preview_url", false, "body", body));
         JsonNode resp = call(() -> rest.post()
                 .uri("/{phoneNumberId}/messages", account.phoneNumberId)
-                .header("Authorization", "Bearer " + crypto.decrypt(account.accessTokenEncrypted))
+                .header("Authorization", "Bearer " + tokenFor(account))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(payload)
                 .retrieve()
@@ -103,10 +103,97 @@ public class WhatsAppClient {
                 .body(JsonNode.class));
     }
 
+    /**
+     * Quick-connect numbers live in ChatSaathi's own WhatsApp account, so they use the current platform token
+     * (a rotated token then applies to every such number at once). Other numbers use their own stored token.
+     */
+    String tokenFor(WhatsAppAccount account) {
+        if (WhatsAppAccount.QUICK_CONNECT.equals(account.onboardingMethod) && cfg.quickConnectConfigured()) {
+            return cfg.platformAccessToken();
+        }
+        return crypto.decrypt(account.accessTokenEncrypted);
+    }
+
+    // ---------- Quick connect (numbers in ChatSaathi's own WhatsApp Business account) ----------
+
+    public record PlatformNumber(String id, String displayPhoneNumber) {}
+
+    /** Numbers already in ChatSaathi's WhatsApp account, so a retry reuses the number instead of adding it twice. */
+    public List<PlatformNumber> listPlatformNumbers() throws WhatsAppSendException {
+        JsonNode resp = call(() -> rest.get()
+                .uri("/{wabaId}/phone_numbers?fields=id,display_phone_number&limit=200", cfg.platformWabaId())
+                .header("Authorization", "Bearer " + cfg.platformAccessToken())
+                .retrieve()
+                .body(JsonNode.class));
+        List<PlatformNumber> out = new ArrayList<>();
+        if (resp != null) {
+            for (JsonNode n : resp.path("data")) {
+                out.add(new PlatformNumber(n.path("id").asText(""), n.path("display_phone_number").asText("")));
+            }
+        }
+        return out;
+    }
+
+    /** Adds a phone number to ChatSaathi's WhatsApp account. verifiedName is the business name Meta reviews. */
+    public String addPlatformNumber(String countryCode, String phoneNumber, String verifiedName) throws WhatsAppSendException {
+        JsonNode resp = call(() -> rest.post()
+                .uri(b -> b.path("/{wabaId}/phone_numbers")
+                        .queryParam("cc", countryCode)
+                        .queryParam("phone_number", phoneNumber)
+                        .queryParam("verified_name", verifiedName)
+                        .build(cfg.platformWabaId()))
+                .header("Authorization", "Bearer " + cfg.platformAccessToken())
+                .retrieve()
+                .body(JsonNode.class));
+        String id = resp == null ? "" : resp.path("id").asText("");
+        if (id.isEmpty()) throw new WhatsAppSendException("Meta returned no phone number id", false);
+        return id;
+    }
+
+    /** Asks WhatsApp to send the verification code to the number by SMS or VOICE call. */
+    public void requestVerificationCode(String phoneNumberId, String method, String language) throws WhatsAppSendException {
+        call(() -> rest.post()
+                .uri(b -> b.path("/{id}/request_code")
+                        .queryParam("code_method", method)
+                        .queryParam("language", language)
+                        .build(phoneNumberId))
+                .header("Authorization", "Bearer " + cfg.platformAccessToken())
+                .retrieve()
+                .body(JsonNode.class));
+    }
+
+    /** Checks the code the business typed. Throws if Meta rejects it. */
+    public void verifyCode(String phoneNumberId, String code) throws WhatsAppSendException {
+        call(() -> rest.post()
+                .uri(b -> b.path("/{id}/verify_code").queryParam("code", code).build(phoneNumberId))
+                .header("Authorization", "Bearer " + cfg.platformAccessToken())
+                .retrieve()
+                .body(JsonNode.class));
+    }
+
+    /** Releases a number from the Cloud API so the business can use it elsewhere again. */
+    public void deregister(String phoneNumberId, String plainAccessToken) throws WhatsAppSendException {
+        call(() -> rest.post()
+                .uri("/{id}/deregister", phoneNumberId)
+                .header("Authorization", "Bearer " + plainAccessToken)
+                .retrieve()
+                .body(JsonNode.class));
+    }
+
+    /** The part of a Meta error worth showing a business owner ("error_user_msg", else "message"). */
+    public static String metaErrorMessage(WhatsAppSendException e) {
+        String m = e.getMessage() == null ? "" : e.getMessage();
+        java.util.regex.Matcher user = java.util.regex.Pattern.compile("\"error_user_msg\"\\s*:\\s*\"([^\"]+)\"").matcher(m);
+        if (user.find()) return user.group(1);
+        java.util.regex.Matcher msg = java.util.regex.Pattern.compile("\"message\"\\s*:\\s*\"([^\"]+)\"").matcher(m);
+        if (msg.find()) return msg.group(1);
+        return m;
+    }
+
     public List<Map<String, Object>> listTemplates(WhatsAppAccount account) throws WhatsAppSendException {
         JsonNode resp = call(() -> rest.get()
                 .uri("/{wabaId}/message_templates?fields=name,language,status,category&limit=100", account.wabaId)
-                .header("Authorization", "Bearer " + crypto.decrypt(account.accessTokenEncrypted))
+                .header("Authorization", "Bearer " + tokenFor(account))
                 .retrieve()
                 .body(JsonNode.class));
         List<Map<String, Object>> out = new ArrayList<>();
